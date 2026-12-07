@@ -239,10 +239,10 @@ func TestAuthService_LoginURL(t *testing.T) {
 		wantReturnTo string
 	}{
 		{
-			name:         "uses VK_APP_URL and keeps local next path",
+			name:         "uses VK_APP_URL and keeps an allowed page route",
 			appURL:       "https://app.example",
 			next:         "/chat?lang=en",
-			wantReturnTo: "https://app.example/auth/callback?next=%2Fchat%3Flang%3Den",
+			wantReturnTo: "https://app.example/auth/callback?next=%2Fchat",
 		},
 		{
 			name:         "blocks external next target",
@@ -417,20 +417,24 @@ func TestSanitizeNext(t *testing.T) {
 		raw  string
 		want string
 	}{
-		{name: "valid local path", raw: "/app", want: "/app"},
-		{name: "valid path with query", raw: "/chat?lang=en", want: "/chat?lang=en"},
+		{name: "root stays root", raw: "/", want: "/"},
+		{name: "allows chat page", raw: "/chat", want: "/chat"},
+		{name: "allows mail page", raw: "/mail", want: "/mail"},
+		{name: "allows app page", raw: "/app", want: "/app"},
+		{name: "drops query string", raw: "/chat?lang=en", want: "/chat"},
+		{name: "trims surrounding spaces", raw: "  /app  ", want: "/app"},
 		{name: "empty defaults to root", raw: "", want: "/"},
+		{name: "unknown local path defaults to root", raw: "/admin", want: "/"},
+		{name: "trailing slash is not a route", raw: "/chat/", want: "/"},
+		{name: "routes are case sensitive", raw: "/CHAT", want: "/"},
 		{name: "blocks absolute external url", raw: "https://evil.example/phish", want: "/"},
 		{name: "blocks protocol-relative url", raw: "//evil.example", want: "/"},
 		{name: "blocks backslash bypass", raw: `/\evil.example`, want: "/"},
 		{name: "blocks crlf injection", raw: "/app\r\nSet-Cookie: a=b", want: "/"},
-		{name: "root stays root", raw: "/", want: "/"},
-		{name: "blocks backslash as second character", raw: `/\`, want: "/"},
 		{name: "blocks tab that browsers would strip into //", raw: "/\t/evil.example", want: "/"},
-		{name: "blocks vertical tab", raw: "/\v/evil.example", want: "/"},
 		{name: "blocks null byte", raw: "/app\x00", want: "/"},
-		{name: "keeps percent-encoded tab as a harmless local path", raw: "/%09/evil.example", want: "/%09/evil.example"},
-		{name: "keeps non-ascii local path", raw: "/sohbet?q=çay", want: "/sohbet?q=çay"},
+		{name: "blocks percent-encoded path", raw: "/%61pp", want: "/"},
+		{name: "blocks allowed route as a prefix", raw: "/chat/../../evil", want: "/"},
 	}
 
 	for _, tt := range tests {

@@ -189,6 +189,45 @@ func TestServer_ProbesBypassAuthMiddleware(t *testing.T) {
 	}
 }
 
+// TestServer_LoginReturnRoutesAreServed keeps service.SanitizeNext's allowlist
+// in step with the router: every page a login may return to must be served.
+func TestServer_LoginReturnRoutesAreServed(t *testing.T) {
+	t.Parallel()
+
+	router := buildTestRouter(t, ssoConfig())
+	session := signedSession(t)
+
+	tests := []struct {
+		name string
+		path string
+	}{
+		{name: "home", path: "/"},
+		{name: "chat", path: "/chat"},
+		{name: "mail", path: "/mail"},
+		{name: "app", path: "/app"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := service.SanitizeNext(tt.path); got != tt.path {
+				t.Fatalf("SanitizeNext(%q) = %q, want the route kept", tt.path, got)
+			}
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil)
+			req.Header.Set("Accept", "text/html")
+			req.AddCookie(session)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Errorf("GET %s status = %d, want %d", tt.path, rec.Code, http.StatusOK)
+			}
+		})
+	}
+}
+
 func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {
 	t.Parallel()
 

@@ -274,12 +274,12 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 
 	next := service.SanitizeNext(r.URL.Query().Get("next"))
 	// security: the redirect host comes from operator-set VK_AUTH_URL, never the
-	// request; "next" is reduced to a local path by SanitizeNext (tested).
-	http.Redirect(w, r, h.auth.LoginURL(r, next), http.StatusFound) //nolint:gosec // G710: target host is server config, next is sanitized
+	// request; "next" is reduced to an allowlisted page route by SanitizeNext.
+	http.Redirect(w, r, h.auth.LoginURL(r, next), http.StatusFound) //nolint:gosec // G710: target host is server config, next is an allowlisted route
 }
 
 // AuthCallback completes a VibeHub login: it exchanges the one-time ?code= for
-// a signed session cookie, then redirects to the saved local path so the code
+// a signed session cookie, then redirects to the saved page route so the code
 // never stays in the address bar or history. A rejected code (reused or
 // expired) restarts the login; proxy outages answer 502 without detail.
 func (h *Handler) AuthCallback(w http.ResponseWriter, r *http.Request) {
@@ -294,8 +294,8 @@ func (h *Handler) AuthCallback(w http.ResponseWriter, r *http.Request) {
 	err := h.auth.CompleteLogin(r.Context(), w, r, query.Get("code"))
 	switch {
 	case err == nil:
-		// security: next went through SanitizeNext, so it is a local path only.
-		http.Redirect(w, r, next, http.StatusFound) //nolint:gosec // G710: next is sanitized to a local path
+		// security: SanitizeNext returns a constant page route from a fixed list.
+		http.Redirect(w, r, next, http.StatusFound) //nolint:gosec // G710: next is a constant from the SanitizeNext allowlist
 	case errors.Is(err, service.ErrLoginRejected):
 		h.logger.WarnContext(r.Context(), "sso login rejected", "err", err)
 		retry := url.Values{}

@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 )
@@ -125,8 +124,8 @@ func (a *AuthService) IsAuthenticated(r *http.Request) bool {
 }
 
 // LoginURL returns the platform login page address. return_to points at
-// CallbackPath on the app's public origin and carries the sanitized local
-// path to resume after login.
+// CallbackPath on the app's public origin and carries the page route to
+// resume after login, reduced by SanitizeNext.
 func (a *AuthService) LoginURL(r *http.Request, next string) string {
 	if !a.cfg.IsEnabled() {
 		return "/"
@@ -322,20 +321,23 @@ func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
-// SanitizeNext reduces a redirect target to a path on this site, returning
-// "/" for anything else. A local path starts with exactly one '/': browsers
-// treat "//host" and "/\host" as another origin. Control characters are
-// rejected too, because browsers delete tabs and newlines inside URLs, which
-// would turn "/<TAB>/evil.example" into "//evil.example".
+// SanitizeNext maps a requested return target to one of the app's own page
+// routes, returning "/" for anything else. The result is always a constant
+// from a fixed list, never text copied from the request, so no crafted value
+// ("//host", "/\host", tabs that browsers strip, percent tricks) can turn the
+// post-login redirect into an open redirect. Query strings are dropped; the
+// language choice survives in its cookie. Keep the list in step with the GET
+// page routes registered in internal/server.
 func SanitizeNext(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	isLocalPath := len(trimmed) > 0 && trimmed[0] == '/' &&
-		(len(trimmed) == 1 || (trimmed[1] != '/' && trimmed[1] != '\\'))
-	hasUnsafeChar := strings.ContainsFunc(trimmed, func(r rune) bool {
-		return r == '\\' || unicode.IsControl(r)
-	})
-	if !isLocalPath || hasUnsafeChar {
+	path, _, _ := strings.Cut(strings.TrimSpace(raw), "?")
+	switch path {
+	case "/chat":
+		return "/chat"
+	case "/mail":
+		return "/mail"
+	case "/app":
+		return "/app"
+	default:
 		return "/"
 	}
-	return trimmed
 }

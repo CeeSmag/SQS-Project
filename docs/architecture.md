@@ -35,6 +35,7 @@ Incoming HTTP Request
 
 - The VibeHub edge does not authenticate requests for the app, so the app owns the session. After the login proxy returns `?code=`, `AuthService.CompleteLogin` posts it to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/token` and stores only `user_key` and an expiry in a cookie signed with HMAC-SHA256.
 - Signed cookies need no shared store: every replica with the same `SESSION_SECRET` verifies them, which keeps the service stateless. No request header is ever treated as proof of identity.
+- After login the browser returns only to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`). `SanitizeNext` returns a constant from that list, never request text, so the redirect cannot be steered off-site; a router test keeps the list in step with the registered pages.
 
 ## Stateless Container Design
 
@@ -45,7 +46,7 @@ Incoming HTTP Request
 ## Continuous Integration
 
 - `ci.yml` mirrors the local gates (`go vet`, `go test -race`, golangci-lint, govulncheck) and adds a container check: it builds the `Dockerfile`, runs the image, and requires `200` from `/healthz` and `/readyz` and a non-zero UID.
-- gosec runs inside golangci-lint. Test files are excluded only for G101 (dummy secrets that prove `/app` never leaks them) and G124 (hand-built request cookies). Production suppressions are inline `//nolint:gosec` with the reason: cookie `Secure` follows the request scheme, and the SSO redirect host comes from `VK_AUTH_URL` while `next` passes `SanitizeNext`.
+- gosec runs inside golangci-lint. Test files are excluded only for G101 (dummy secrets that prove `/app` never leaks them) and G124 (hand-built request cookies). Production suppressions are inline `//nolint:gosec` with the reason: cookie `Secure` follows the request scheme, and the SSO redirect host comes from `VK_AUTH_URL` while `next` is reduced by `SanitizeNext` to a fixed allowlist of page routes (`/`, `/chat`, `/mail`, `/app`).
 - `codeql.yml` uploads CodeQL results to code scanning; `dependabot.yml` keeps modules, actions, and base images current, but ignores minor and major `golang`/`alpine` image bumps so the pinned `1.26` and `3.21` lines only move by a deliberate change.
 
 ## Front-End Structure
