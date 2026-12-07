@@ -23,6 +23,10 @@ curl -i http://localhost:8080/healthz
 curl -i http://localhost:8080/readyz
 ```
 
+### Preview in the Claude desktop app
+
+`.claude/launch.json` defines a `pcb-showcase` configuration (`go run ./cmd/server` on port `8080`) so the built-in browser pane can start and preview the app.
+
 ### Verify Quality Gates
 
 ```bash

@@ -5,6 +5,8 @@ package handler
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -70,12 +72,13 @@ type Deps struct {
 
 // Handler serves HTML pages, form actions, SSO routes, and health probes.
 type Handler struct {
-	templates  map[string]*template.Template
-	components []config.Component
-	chat       ChatClient
-	mail       MailSender
-	auth       AuthProvider
-	logger     *slog.Logger
+	templates    map[string]*template.Template
+	assetVersion string
+	components   []config.Component
+	chat         ChatClient
+	mail         MailSender
+	auth         AuthProvider
+	logger       *slog.Logger
 }
 
 // New compiles page templates from the supplied filesystem and returns a ready
@@ -101,6 +104,11 @@ func New(deps Deps) (*Handler, error) {
 		compiled[page] = tmpl
 	}
 
+	version, err := assetVersion(deps.Assets)
+	if err != nil {
+		return nil, err
+	}
+
 	logger := deps.Logger
 	if logger == nil {
 		logger = slog.Default()
@@ -110,17 +118,19 @@ func New(deps Deps) (*Handler, error) {
 	copy(components, deps.Components)
 
 	return &Handler{
-		templates:  compiled,
-		components: components,
-		chat:       deps.Chat,
-		mail:       deps.Mail,
-		auth:       deps.Auth,
-		logger:     logger,
+		templates:    compiled,
+		assetVersion: version,
+		components:   components,
+		chat:         deps.Chat,
+		mail:         deps.Mail,
+		auth:         deps.Auth,
+		logger:       logger,
 	}, nil
 }
 
 type baseView struct {
 	PageTitle       string
+	AssetVersion    string
 	ActivePath      string
 	T               i18n.Bundle
 	AuthEnabled     bool
@@ -143,6 +153,7 @@ func (h *Handler) resolveBaseView(
 
 	return baseView{
 		PageTitle:       pageTitle,
+		AssetVersion:    h.assetVersion,
 		ActivePath:      activePath,
 		T:               i18n.Get(lang),
 		AuthEnabled:     authEnabled,
@@ -176,4 +187,28 @@ func (h *Handler) render(
 	if _, err := buf.WriteTo(w); err != nil {
 		h.logger.ErrorContext(r.Context(), "writing html response failed", "err", err)
 	}
+}
+
+// assetVersion returns a short content hash of the embedded CSS and JS so
+// templates can reference "/static/...?v=<hash>". Static files are served with
+// a one-hour Cache-Control, so without a versioned URL browsers would keep a
+// stale stylesheet after a deploy that changes the HTML structure.
+func assetVersion(assets fs.FS) (string, error) {
+	sum := sha256.New()
+	for _, pattern := range []string{"static/css/*.css", "static/js/*.js"} {
+		matches, err := fs.Glob(assets, pattern)
+		if err != nil {
+			return "", fmt.Errorf("listing assets %s: %w", pattern, err)
+		}
+		for _, name := range matches {
+			data, err := fs.ReadFile(assets, name)
+			if err != nil {
+				return "", fmt.Errorf("reading asset %s: %w", name, err)
+			}
+			// hash.Hash.Write never returns an error (documented contract).
+			sum.Write([]byte(name))
+			sum.Write(data)
+		}
+	}
+	return hex.EncodeToString(sum.Sum(nil))[:12], nil
 }

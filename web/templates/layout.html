@@ -3,75 +3,173 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#0a2147">
+  <meta name="description" content="{{.T.HeroSubtitle}}">
   <title>{{.PageTitle}} — {{.T.SiteTitle}}</title>
-  <link rel="stylesheet" href="/static/css/main.css">
+  <link rel="icon" type="image/png" href="/static/img/okan-favicon.png">
+  <link rel="preload" href="/static/fonts/red-hat-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/css/main.css?v={{.AssetVersion}}">
 </head>
 <body>
+  <a class="skip-link" href="#main-content">{{.T.SkipLink}}</a>
+
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand-link" href="/">
-        <svg class="brand-seal" viewBox="0 0 64 64" role="img" aria-label="Faculty Circular Three-Column Seal">
-          <circle cx="32" cy="32" r="30" fill="#0b1e3d" stroke="#d4a853" stroke-width="2.5"></circle>
-          <circle cx="32" cy="32" r="25" fill="none" stroke="#a6192e" stroke-width="2"></circle>
-          <polygon points="15,22 32,13 49,22" fill="#f5f7fa"></polygon>
-          <rect x="15" y="22" width="34" height="3" rx="1" fill="#d4a853"></rect>
-          <rect x="19" y="26" width="5" height="19" rx="1" fill="#f5f7fa"></rect>
-          <rect x="29.5" y="26" width="5" height="19" rx="1" fill="#f5f7fa"></rect>
-          <rect x="40" y="26" width="5" height="19" rx="1" fill="#f5f7fa"></rect>
-          <rect x="15" y="45" width="34" height="3.5" rx="1" fill="#d4a853"></rect>
-          <rect x="13" y="49" width="38" height="2.5" rx="1" fill="#a6192e"></rect>
-        </svg>
+        <img
+          class="brand-logo"
+          src="/static/img/{{if eq .T.LangCode "en"}}okan-logo-en.svg{{else}}okan-logo-tr.svg{{end}}"
+          alt=""
+          width="40"
+          height="40"
+        >
+        <span class="brand-divider" aria-hidden="true"></span>
+        <img class="brand-seal" src="/static/img/seal.svg" alt="" width="32" height="32">
         <span class="brand-text">
           <span class="brand-title">{{.T.UniversityName}}</span>
           <span class="brand-sub">{{.T.DepartmentName}}</span>
         </span>
       </a>
 
-      <nav class="nav-group primary-nav" aria-label="Primary">
-        <a class="nav-link{{if eq .ActivePath "/"}} active{{end}}" href="/">{{.T.NavHome}}</a>
-        <a class="nav-link{{if eq .ActivePath "/chat"}} active{{end}}" href="/chat">{{.T.NavChat}}</a>
-        <a class="nav-link{{if eq .ActivePath "/mail"}} active{{end}}" href="/mail">{{.T.NavMail}}</a>
-        <a class="nav-link{{if eq .ActivePath "/app"}} active{{end}}" href="/app">{{.T.NavApp}}</a>
+      <nav class="primary-nav" aria-label="Primary">
+        <ul class="nav-list" role="list">
+          <li><a class="nav-link" href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{.T.NavHome}}</a></li>
+          <li><a class="nav-link" href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{.T.NavChat}}</a></li>
+          <li><a class="nav-link" href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{.T.NavMail}}</a></li>
+          <li><a class="nav-link" href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{.T.NavApp}}</a></li>
+        </ul>
       </nav>
 
       <nav class="secondary-nav" aria-label="Secondary">
-        <a class="nav-link" href="/#about">{{.T.NavResearch}}</a>
-        <a class="nav-link" href="/#pillars">{{.T.NavLabs}}</a>
-        <a class="nav-link" href="/app">{{.T.NavCurriculum}}</a>
+        <ul class="nav-list" role="list">
+          <li><a class="nav-link nav-link-quiet" href="/#about">{{.T.NavResearch}}</a></li>
+          <li><a class="nav-link nav-link-quiet" href="/#pillars">{{.T.NavLabs}}</a></li>
+          <li><a class="nav-link nav-link-quiet" href="/#features">{{.T.NavCurriculum}}</a></li>
+        </ul>
       </nav>
 
       <div class="header-actions">
-        <a class="lang-btn" href="{{.ActivePath}}?lang={{.T.SwitchToCode}}">{{.T.SwitchToLabel}}</a>
+        <div class="lang-switch" role="group" aria-label="{{.T.LangLabel}}">
+          <a class="lang-option" href="{{.ActivePath}}?lang=tr" hreflang="tr" lang="tr"{{if eq .T.LangCode "tr"}} aria-current="true"{{end}}>TR</a>
+          <a class="lang-option" href="{{.ActivePath}}?lang=en" hreflang="en" lang="en"{{if eq .T.LangCode "en"}} aria-current="true"{{end}}>EN</a>
+        </div>
         {{if .AuthEnabled}}
           {{if .IsAuthenticated}}
-            <a class="auth-btn" href="/logout">{{.T.NavLogout}}</a>
+            <a class="btn btn-glass btn-sm auth-btn" href="/logout">{{.T.NavLogout}}</a>
           {{else}}
-            <a class="auth-btn" href="/login">{{.T.NavLogin}}</a>
+            <a class="btn btn-primary btn-sm auth-btn" href="/login">{{.T.NavLogin}}</a>
           {{end}}
         {{end}}
+        <button class="menu-btn" type="button" popovertarget="mobile-menu" aria-label="{{.T.MenuLabel}}">
+          {{template "icon" "menu"}}
+        </button>
       </div>
+    </div>
+
+    <div id="mobile-menu" class="mobile-menu" popover>
+      <nav aria-label="{{.T.MenuLabel}}">
+        <ul class="mobile-list" role="list">
+          <li><a href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{template "icon" "home"}}{{.T.NavHome}}</a></li>
+          <li><a href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{template "icon" "chat"}}{{.T.NavChat}}</a></li>
+          <li><a href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{template "icon" "mail"}}{{.T.NavMail}}</a></li>
+          <li><a href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{template "icon" "panel"}}{{.T.NavApp}}</a></li>
+        </ul>
+        <ul class="mobile-list mobile-list-quiet" role="list">
+          <li><a href="/#about">{{.T.NavResearch}}</a></li>
+          <li><a href="/#pillars">{{.T.NavLabs}}</a></li>
+          <li><a href="/#features">{{.T.NavCurriculum}}</a></li>
+        </ul>
+      </nav>
     </div>
   </header>
 
   <div class="faculty-strip">
-    <div class="container">{{.T.FacultyStrip}}</div>
+    <div class="container faculty-strip-inner">
+      <span class="strip-dot" aria-hidden="true"></span>
+      <span class="strip-text">{{.T.FacultyStrip}}</span>
+    </div>
   </div>
 
-  <main>
+  <main id="main-content" tabindex="-1">
     {{template "content" .}}
   </main>
 
   <footer class="site-footer">
-    <div class="container footer-inner">
-      <div class="footer-disclaimer">{{.T.FooterDisclaimer}}</div>
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <div class="footer-brand-row">
+          <img src="/static/img/seal.svg" alt="" width="44" height="44">
+          <div>
+            <p class="footer-brand-title">{{.T.UniversityName}}</p>
+            <p class="footer-brand-sub">{{.T.DepartmentName}}</p>
+          </div>
+        </div>
+        <p class="footer-tagline">{{.T.FooterTagline}}</p>
+      </div>
+
+      <nav class="footer-col" aria-labelledby="footer-nav-heading">
+        <h2 id="footer-nav-heading" class="footer-heading">{{.T.FooterNavHeading}}</h2>
+        <ul role="list">
+          <li><a href="/">{{.T.NavHome}}</a></li>
+          <li><a href="/chat">{{.T.NavChat}}</a></li>
+          <li><a href="/mail">{{.T.NavMail}}</a></li>
+          <li><a href="/app">{{.T.NavApp}}</a></li>
+        </ul>
+      </nav>
+
+      <div class="footer-col">
+        <h2 class="footer-heading">{{.T.FooterStackTitle}}</h2>
+        <ul role="list">
+          {{range .T.FooterStack}}<li>{{.}}</li>{{end}}
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p class="footer-disclaimer"{{if eq .T.LangCode "tr"}} lang="en"{{end}}>{{.T.FooterDisclaimer}}</p>
       {{if .T.FooterNoteTR}}
-        <div>{{.T.FooterNoteTR}}</div>
+        <p class="footer-sub">{{.T.FooterNoteTR}}</p>
       {{end}}
     </div>
   </footer>
   {{if eq .ActivePath "/"}}
-  <script src="/static/js/console.js" defer></script>
+  <script src="/static/js/console.js?v={{.AssetVersion}}" defer></script>
+  {{end}}
+  {{if or (eq .ActivePath "/chat") (eq .ActivePath "/mail")}}
+  <script src="/static/js/forms.js?v={{.AssetVersion}}" defer></script>
   {{end}}
 </body>
 </html>
 {{end}}
+
+{{/*
+  icon renders a decorative 24px stroke icon. Icons are inline so they inherit
+  currentColor and need no extra requests; presentation attributes are used
+  instead of style="" so the strict CSP (style-src 'self') stays intact.
+  Component keys from config (database, redis, rustfs, llm, mail, auth) are
+  accepted directly as icon names.
+*/}}
+{{define "icon"}}<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+{{- if eq . "arrow"}}<path d="M5 12h14M13 6l6 6-6 6"/>
+{{- else if eq . "menu"}}<path d="M4 7h16M4 12h16M4 17h16"/>
+{{- else if eq . "home"}}<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>
+{{- else if eq . "chat"}}<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.2A8 8 0 1 1 20 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>
+{{- else if eq . "mail"}}<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7.5 8.5 6 8.5-6"/>
+{{- else if eq . "panel"}}<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/>
+{{- else if eq . "chip"}}<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><path d="M9 2.5V6M15 2.5V6M9 18v3.5M15 18v3.5M2.5 9H6M2.5 15H6M18 9h3.5M18 15h3.5"/>
+{{- else if eq . "code"}}<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>
+{{- else if or (eq . "spark") (eq . "llm")}}<path d="M12 3l2 6.2L20.5 12 14 14.2 12 21l-2-6.8L3.5 12 10 9.2z"/><path d="M19 3v3M17.5 4.5h3"/>
+{{- else if eq . "shield"}}<path d="M12 3 20 6v6c0 4.6-3.4 8.3-8 9-4.6-.7-8-4.4-8-9V6z"/><path d="m9 12 2 2 4-4"/>
+{{- else if eq . "lock"}}<rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/>
+{{- else if eq . "check"}}<path d="m5 12.5 4.5 4.5L19 7.5"/>
+{{- else if eq . "info"}}<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>
+{{- else if eq . "alert"}}<path d="M10.3 4.2 2.6 18a2 2 0 0 0 1.7 3h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>
+{{- else if eq . "send"}}<path d="M21 3 10.5 13.5M21 3l-6.5 18-4-7.5L3 9.5z"/>
+{{- else if eq . "user"}}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+{{- else if eq . "database"}}<ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>
+{{- else if eq . "redis"}}<path d="m12 3 9 4.5-9 4.5-9-4.5z"/><path d="m3 12 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/>
+{{- else if eq . "rustfs"}}<path d="M21 7.5 12 3 3 7.5v9L12 21l9-4.5z"/><path d="M3 7.5 12 12l9-4.5M12 12v9"/>
+{{- else if eq . "auth"}}<circle cx="8" cy="15" r="4.5"/><path d="m11.2 11.8 8.8-8.8M16.5 6.5 19 9M14 9l2 2"/>
+{{- else}}<circle cx="12" cy="12" r="3"/>
+{{- end}}</svg>{{end}}

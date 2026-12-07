@@ -1,59 +1,59 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" role="img" aria-label="Original Faculty PCB Circuit Board Illustration">
   <defs>
     <linearGradient id="pcbBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#071429"/>
-      <stop offset="55%" stop-color="#0d2346"/>
-      <stop offset="100%" stop-color="#1c1026"/>
+      <stop offset="0%" stop-color="#082447"/>
+      <stop offset="55%" stop-color="#104b8f"/>
+      <stop offset="100%" stop-color="#2a0c16"/>
     </linearGradient>
     <linearGradient id="icBody" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#141a24"/>
-      <stop offset="100%" stop-color="#0a0e14"/>
+      <stop offset="0%" stop-color="#0d1c33"/>
+      <stop offset="100%" stop-color="#071120"/>
     </linearGradient>
     <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
     </pattern>
   </defs>
 
   <!-- PCB substrate -->
   <rect width="800" height="440" rx="14" fill="url(#pcbBg)"/>
   <rect width="800" height="440" rx="14" fill="url(#grid)"/>
-  <rect x="10" y="10" width="780" height="420" rx="10" fill="none" stroke="#d4a853" stroke-opacity="0.35" stroke-width="1.5"/>
+  <rect x="10" y="10" width="780" height="420" rx="10" fill="none" stroke="#ead648" stroke-opacity="0.4" stroke-width="1.5"/>
 
   <!-- Mounting holes -->
-  <g fill="#071429" stroke="#d4a853" stroke-width="3">
+  <g fill="#082447" stroke="#ead648" stroke-width="3">
     <circle cx="32" cy="32" r="8"/>
     <circle cx="768" cy="32" r="8"/>
     <circle cx="32" cy="408" r="8"/>
     <circle cx="768" cy="408" r="8"/>
   </g>
 
-  <!-- Copper traces (left bus) -->
+  <!-- Copper traces (left bus) in Okan corporate red, gold, and teal -->
   <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M 48 110 H 165 L 205 150 H 310" stroke="#a6192e" stroke-width="3"/>
-    <path d="M 48 140 H 150 L 190 180 H 310" stroke="#d4a853" stroke-width="2.5"/>
-    <path d="M 48 175 H 135 L 175 215 H 310" stroke="#3b82f6" stroke-width="2"/>
-    <path d="M 48 250 H 190 L 220 220 H 310" stroke="#d4a853" stroke-width="2.5"/>
-    <path d="M 48 290 H 170 L 210 250 H 310" stroke="#a6192e" stroke-width="3"/>
-    <path d="M 48 335 H 225 L 260 300 H 310" stroke="#3b82f6" stroke-width="2"/>
+    <path d="M 48 110 H 165 L 205 150 H 310" stroke="#d01123" stroke-width="3"/>
+    <path d="M 48 140 H 150 L 190 180 H 310" stroke="#ead648" stroke-width="2.5"/>
+    <path d="M 48 175 H 135 L 175 215 H 310" stroke="#2cb8b2" stroke-width="2"/>
+    <path d="M 48 250 H 190 L 220 220 H 310" stroke="#ead648" stroke-width="2.5"/>
+    <path d="M 48 290 H 170 L 210 250 H 310" stroke="#d01123" stroke-width="3"/>
+    <path d="M 48 335 H 225 L 260 300 H 310" stroke="#3ddb8f" stroke-width="2"/>
 
     <!-- Copper traces (right bus) -->
-    <path d="M 490 150 H 595 L 635 110 H 752" stroke="#d4a853" stroke-width="2.5"/>
-    <path d="M 490 180 H 610 L 650 140 H 752" stroke="#a6192e" stroke-width="3"/>
-    <path d="M 490 215 H 625 L 665 175 H 752" stroke="#3b82f6" stroke-width="2"/>
-    <path d="M 490 250 H 610 L 645 285 H 752" stroke="#d4a853" stroke-width="2.5"/>
-    <path d="M 490 285 H 585 L 625 325 H 752" stroke="#a6192e" stroke-width="3"/>
+    <path d="M 490 150 H 595 L 635 110 H 752" stroke="#ead648" stroke-width="2.5"/>
+    <path d="M 490 180 H 610 L 650 140 H 752" stroke="#d01123" stroke-width="3"/>
+    <path d="M 490 215 H 625 L 665 175 H 752" stroke="#2cb8b2" stroke-width="2"/>
+    <path d="M 490 250 H 610 L 645 285 H 752" stroke="#ead648" stroke-width="2.5"/>
+    <path d="M 490 285 H 585 L 625 325 H 752" stroke="#d01123" stroke-width="3"/>
 
     <!-- Vertical header traces -->
-    <path d="M 355 128 V 72 L 380 48 H 540" stroke="#d4a853" stroke-width="2"/>
-    <path d="M 400 128 V 56" stroke="#a6192e" stroke-width="2.5"/>
-    <path d="M 445 128 V 78 L 470 54 H 610" stroke="#3b82f6" stroke-width="2"/>
-    <path d="M 355 312 V 368 L 325 398 H 180" stroke="#3b82f6" stroke-width="2"/>
-    <path d="M 400 312 V 392" stroke="#d4a853" stroke-width="2.5"/>
-    <path d="M 445 312 V 364 L 475 394 H 640" stroke="#a6192e" stroke-width="2.5"/>
+    <path d="M 355 128 V 72 L 380 48 H 540" stroke="#ead648" stroke-width="2"/>
+    <path d="M 400 128 V 56" stroke="#d01123" stroke-width="2.5"/>
+    <path d="M 445 128 V 78 L 470 54 H 610" stroke="#2cb8b2" stroke-width="2"/>
+    <path d="M 355 312 V 368 L 325 398 H 180" stroke="#3ddb8f" stroke-width="2"/>
+    <path d="M 400 312 V 392" stroke="#ead648" stroke-width="2.5"/>
+    <path d="M 445 312 V 364 L 475 394 H 640" stroke="#d01123" stroke-width="2.5"/>
   </g>
 
   <!-- Gold plated vias -->
-  <g fill="#071429" stroke="#d4a853" stroke-width="2.2">
+  <g fill="#082447" stroke="#ead648" stroke-width="2.2">
     <circle cx="165" cy="110" r="5"/>
     <circle cx="150" cy="140" r="5"/>
     <circle cx="170" cy="290" r="5"/>
@@ -70,20 +70,19 @@
 
   <!-- SMD Components -->
   <g>
-    <rect x="92" y="102" width="26" height="16" rx="2" fill="#182235" stroke="#d4a853" stroke-width="1.5"/>
-    <rect x="98" y="105" width="14" height="10" fill="#a6192e"/>
-    <rect x="92" y="282" width="26" height="16" rx="2" fill="#182235" stroke="#d4a853" stroke-width="1.5"/>
-    <rect x="98" y="285" width="14" height="10" fill="#a6192e"/>
-    <rect x="682" y="132" width="26" height="16" rx="2" fill="#182235" stroke="#d4a853" stroke-width="1.5"/>
-    <rect x="688" y="135" width="14" height="10" fill="#a6192e"/>
-    <rect x="682" y="317" width="26" height="16" rx="2" fill="#182235" stroke="#d4a853" stroke-width="1.5"/>
-    <rect x="688" y="320" width="14" height="10" fill="#a6192e"/>
+    <rect x="92" y="102" width="26" height="16" rx="2" fill="#0d2b57" stroke="#ead648" stroke-width="1.5"/>
+    <rect x="98" y="105" width="14" height="10" fill="#d01123"/>
+    <rect x="92" y="282" width="26" height="16" rx="2" fill="#0d2b57" stroke="#ead648" stroke-width="1.5"/>
+    <rect x="98" y="285" width="14" height="10" fill="#d01123"/>
+    <rect x="682" y="132" width="26" height="16" rx="2" fill="#0d2b57" stroke="#ead648" stroke-width="1.5"/>
+    <rect x="688" y="135" width="14" height="10" fill="#d01123"/>
+    <rect x="682" y="317" width="26" height="16" rx="2" fill="#0d2b57" stroke="#ead648" stroke-width="1.5"/>
+    <rect x="688" y="320" width="14" height="10" fill="#d01123"/>
   </g>
 
   <!-- Central IC Package -->
   <g>
-    <!-- Pins left & right -->
-    <g fill="#d4a853">
+    <g fill="#ead648">
       <rect x="298" y="146" width="14" height="7" rx="1"/>
       <rect x="298" y="176" width="14" height="7" rx="1"/>
       <rect x="298" y="211" width="14" height="7" rx="1"/>
@@ -105,17 +104,17 @@
       <rect x="441" y="310" width="8" height="14" rx="1"/>
     </g>
 
-    <rect x="312" y="130" width="176" height="180" rx="12" fill="url(#icBody)" stroke="#a6192e" stroke-width="2.5"/>
-    <rect x="324" y="142" width="152" height="156" rx="8" fill="none" stroke="#d4a853" stroke-opacity="0.45" stroke-width="1"/>
-    <circle cx="338" cy="156" r="4" fill="#a6192e"/>
+    <rect x="312" y="130" width="176" height="180" rx="12" fill="url(#icBody)" stroke="#d01123" stroke-width="2.5"/>
+    <rect x="324" y="142" width="152" height="156" rx="8" fill="none" stroke="#ead648" stroke-opacity="0.5" stroke-width="1"/>
+    <circle cx="338" cy="156" r="4" fill="#d01123"/>
 
-    <text x="400" y="206" text-anchor="middle" fill="#f5f7fa" font-family="monospace" font-size="22" font-weight="700" letter-spacing="2">CENG</text>
-    <text x="400" y="232" text-anchor="middle" fill="#d4a853" font-family="monospace" font-size="13" letter-spacing="2">OKAN · PCB-01</text>
-    <text x="400" y="256" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="11" letter-spacing="1">GO 1.26 // STATELESS</text>
+    <text x="400" y="206" text-anchor="middle" fill="#ffffff" font-family="monospace" font-size="22" font-weight="700" letter-spacing="2">CENG</text>
+    <text x="400" y="232" text-anchor="middle" fill="#ead648" font-family="monospace" font-size="13" letter-spacing="2">OKAN · PCB-01</text>
+    <text x="400" y="256" text-anchor="middle" fill="#9bd3f5" font-family="monospace" font-size="11" letter-spacing="1">GO 1.26 // STATELESS</text>
   </g>
 
   <!-- Silkscreen labels -->
-  <g fill="#cbd5e1" fill-opacity="0.65" font-family="monospace" font-size="11">
+  <g fill="#e2e8f0" fill-opacity="0.72" font-family="monospace" font-size="11">
     <text x="54" y="96">BUS_TX0</text>
     <text x="54" y="360">CLK_120M</text>
     <text x="678" y="96">VIBEHUB_IO</text>

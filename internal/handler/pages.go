@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 
@@ -32,6 +33,7 @@ type mailView struct {
 }
 
 type componentRow struct {
+	Key          string
 	Label        string
 	EnvPattern   string
 	IsConfigured bool
@@ -39,7 +41,9 @@ type componentRow struct {
 
 type appView struct {
 	baseView
-	Components []componentRow
+	Components      []componentRow
+	ConfiguredCount int
+	TotalCount      int
 }
 
 // Healthz responds 200 OK for container liveness probes.
@@ -237,12 +241,14 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 	base := h.resolveBaseView(w, r, "/app", bundle.NavApp)
 
 	rows := make([]componentRow, 0, len(h.components))
+	configured := 0
 	for _, comp := range h.components {
-		label := bundle.ComponentLabels[comp.Key]
-		if label == "" {
-			label = comp.Key
+		label := cmp.Or(bundle.ComponentLabels[comp.Key], comp.Key)
+		if comp.IsConfigured {
+			configured++
 		}
 		rows = append(rows, componentRow{
+			Key:          comp.Key,
 			Label:        label,
 			EnvPattern:   comp.EnvPattern,
 			IsConfigured: comp.IsConfigured,
@@ -250,8 +256,10 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 	}
 
 	h.render(w, r, http.StatusOK, "app.html", appView{
-		baseView:   base,
-		Components: rows,
+		baseView:        base,
+		Components:      rows,
+		ConfiguredCount: configured,
+		TotalCount:      len(rows),
 	})
 }
 

@@ -87,9 +87,15 @@ func SetCookie(w http.ResponseWriter, r *http.Request, lang Lang) {
 	})
 }
 
-// Bundle contains localized UI strings for a single language.
+// Bundle contains localized UI strings for a single language. Templates read
+// every user-visible label from a Bundle so no Turkish or English copy is
+// hard-coded in HTML or JavaScript.
 type Bundle struct {
 	LangCode          string
+	SkipLink          string
+	MenuLabel         string
+	LangLabel         string
+	BreadcrumbLabel   string
 	SiteTitle         string
 	UniversityName    string
 	DepartmentName    string
@@ -108,13 +114,21 @@ type Bundle struct {
 	HeroSubtitle      string
 	HeroPrimaryCTA    string
 	HeroSecondaryCTA  string
+	HeroStats         []Stat
+	HeroImageAlt      string
 	ConsoleTitle      string
 	ConsoleBadge      string
+	ConsolePause      string
+	ConsoleResume     string
 	ConsoleLines      []string
 	IntroHeading      string
 	IntroLead         string
 	IntroParagraph    string
 	Pillars           []Pillar
+	FeaturesHeading   string
+	FeaturesLead      string
+	FeatureOpen       string
+	FormSending       string
 	ChatTitle         string
 	ChatSubtitle      string
 	ChatNotConfigured string
@@ -124,6 +138,13 @@ type Bundle struct {
 	ChatReplyHeading  string
 	ChatValidationErr string
 	ChatServiceErr    string
+	ChatEmptyTitle    string
+	ChatEmptyBody     string
+	ChatSuggestLabel  string
+	ChatSuggestions   []string
+	ChatYouLabel      string
+	ChatBotLabel      string
+	ChatShortcutHint  string
 	MailTitle         string
 	MailSubtitle      string
 	MailDisabled      string
@@ -135,6 +156,9 @@ type Bundle struct {
 	MailSentSuccess   string
 	MailValidationErr string
 	MailServiceErr    string
+	MailEmailHint     string
+	MailAsideTitle    string
+	MailAsidePoints   []string
 	AppTitle          string
 	AppSubtitle       string
 	AppSecurityNote   string
@@ -143,11 +167,18 @@ type Bundle struct {
 	AppColStatus      string
 	StatusConfigured  string
 	StatusNotSet      string
+	AppSumConfigured  string
+	AppSumExposed     string
+	AppSumExposedNote string
+	AppSumMode        string
+	AppSumModeValue   string
 	ComponentLabels   map[string]string
+	FooterTagline     string
+	FooterNavHeading  string
+	FooterStackTitle  string
+	FooterStack       []string
 	FooterDisclaimer  string
 	FooterNoteTR      string
-	SwitchToCode      string
-	SwitchToLabel     string
 }
 
 // Pillar describes one highlight card in the landing page department intro.
@@ -155,6 +186,13 @@ type Pillar struct {
 	Code  string
 	Title string
 	Body  string
+}
+
+// Stat is a short headline figure shown in the landing page hero, such as
+// "0" with the label "external CDN requests".
+type Stat struct {
+	Value string
+	Label string
 }
 
 // Get returns the translation bundle for the requested language, defaulting to
@@ -169,6 +207,10 @@ func Get(lang Lang) Bundle {
 func turkishBundle() Bundle {
 	return Bundle{
 		LangCode:         "tr",
+		SkipLink:         "Ana içeriğe geç",
+		MenuLabel:        "Menü",
+		LangLabel:        "Dil seçimi",
+		BreadcrumbLabel:  "Sayfa konumu",
 		SiteTitle:        "Okan Üniversitesi Bilgisayar Mühendisliği — Öğrenci Vitrin Projesi",
 		UniversityName:   "OKAN ÜNİVERSİTESİ",
 		DepartmentName:   "Bilgisayar Mühendisliği Bölümü",
@@ -187,8 +229,16 @@ func turkishBundle() Bundle {
 		HeroSubtitle:     "Gömülü sistemler, yazılım kalitesi, dağıtık mimariler ve yapay zeka odağında modern mühendislik pratiğini sergileyen durumsuz Go web uygulaması.",
 		HeroPrimaryCTA:   "Kontrol Panelini Aç",
 		HeroSecondaryCTA: "AI Sohbeti Dene",
-		ConsoleTitle:     "ceng-pcb-telemetry // canlı durum akışı",
-		ConsoleBadge:     "CANLI SİMÜLASYON",
+		HeroStats: []Stat{
+			{Value: "0", Label: "harici CDN isteği"},
+			{Value: "TR · EN", Label: "iki dilli arayüz"},
+			{Value: "20 sn", Label: "zarif kapanış süresi"},
+		},
+		HeroImageAlt:  "Bakır yolları ve merkezde CENG işlemcisi bulunan özgün baskı devre kartı çizimi",
+		ConsoleTitle:  "ceng-pcb-telemetry // canlı durum akışı",
+		ConsoleBadge:  "CANLI SİMÜLASYON",
+		ConsolePause:  "Duraklat",
+		ConsoleResume: "Devam Et",
 		ConsoleLines: []string{
 			"[00:01] SYS  boot okan-ceng/pcb-showcase go1.26 stateless=true",
 			"[00:02] NET  http listener bound on :8080 (read-header-timeout=5s)",
@@ -219,6 +269,10 @@ func turkishBundle() Bundle {
 				Body:  "Makine öğrenmesi, büyük dil modelleri ve ölçeklenebilir veri işleme mimarileri.",
 			},
 		},
+		FeaturesHeading:   "Platformu Keşfedin",
+		FeaturesLead:      "Her modül ortam değişkenleriyle etkinleşir; yapılandırılmadığında güvenle devre dışı kalır.",
+		FeatureOpen:       "Aç",
+		FormSending:       "Gönderiliyor…",
 		ChatTitle:         "Bölüm AI Sohbet Asistanı",
 		ChatSubtitle:      "VK_LLM_* ortam değişkenleri tanımlandığında bölüm ve teknik sorular için yapay zeka yanıtları üretir.",
 		ChatNotConfigured: "AI not configured",
@@ -228,6 +282,17 @@ func turkishBundle() Bundle {
 		ChatReplyHeading:  "Asistan Yanıtı",
 		ChatValidationErr: "Lütfen boş olmayan bir mesaj girin.",
 		ChatServiceErr:    "AI servisine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.",
+		ChatEmptyTitle:    "Bir soruyla başlayın",
+		ChatEmptyBody:     "Bölüm, dersler veya yazılım mühendisliği hakkında sorun. Önerilerden birini de seçebilirsiniz.",
+		ChatSuggestLabel:  "Önerilen sorular",
+		ChatSuggestions: []string{
+			"Durumsuz bir Go web servisi nasıl tasarlanır?",
+			"Yazılım kalitesi için hangi testler önemlidir?",
+			"Gömülü sistemler dersinde neler öğrenilir?",
+		},
+		ChatYouLabel:      "Siz",
+		ChatBotLabel:      "Asistan",
+		ChatShortcutHint:  "Göndermek için Ctrl + Enter",
 		MailTitle:         "İletişim Formu",
 		MailSubtitle:      "VK_MAIL_* ortam değişkenleri yapılandırıldığında mesajınızı bölüm iletişim adresine iletir.",
 		MailDisabled:      "İletişim formu şu anda devre dışı (VK_MAIL_* yapılandırılmamış).",
@@ -239,6 +304,13 @@ func turkishBundle() Bundle {
 		MailSentSuccess:   "Mesajınız başarıyla iletildi.",
 		MailValidationErr: "Lütfen tüm alanları geçerli bilgilerle doldurun.",
 		MailServiceErr:    "Mesaj şu anda gönderilemedi. Lütfen daha sonra tekrar deneyin.",
+		MailEmailHint:     "Biçim: ad@ornek.edu.tr",
+		MailAsideTitle:    "Mesajınıza ne olur?",
+		MailAsidePoints: []string{
+			"Form yalnızca bölüm iletişim adresine SMTP ile iletilir.",
+			"Girdiler sunucu tarafında uzunluk ve biçim için doğrulanır.",
+			"Kişisel verileriniz kayıt dosyalarına yazılmaz.",
+		},
 		AppTitle:          "Bağlı Bileşenler Kontrol Paneli",
 		AppSubtitle:       "VibeHub ortam değişkeni varlığına göre algılanan platform bileşenleri.",
 		AppSecurityNote:   "Güvenlik kuralı: Bu panel yalnızca ortam değişkenlerinin tanımlı olup olmadığını gösterir; gizli anahtar veya bağlantı değerleri asla görüntülenmez.",
@@ -247,6 +319,11 @@ func turkishBundle() Bundle {
 		AppColStatus:      "Durum",
 		StatusConfigured:  "Yapılandırıldı",
 		StatusNotSet:      "Yapılandırılmadı",
+		AppSumConfigured:  "Yapılandırılan bileşen",
+		AppSumExposed:     "Görüntülenen gizli değer",
+		AppSumExposedNote: "Değerler değil, yalnızca durum gösterilir",
+		AppSumMode:        "Algılama yöntemi",
+		AppSumModeValue:   "Yalnızca varlık",
 		ComponentLabels: map[string]string{
 			"database": "Veritabanı",
 			"redis":    "Redis Önbellek",
@@ -255,16 +332,22 @@ func turkishBundle() Bundle {
 			"mail":     "E-posta / SMTP Servisi",
 			"auth":     "SSO Kimlik Doğrulama",
 		},
+		FooterTagline:    "Yazılım kalitesi dersi kapsamında geliştirilen, durumsuz ve CDN'siz bir Go vitrin uygulaması.",
+		FooterNavHeading: "Sayfalar",
+		FooterStackTitle: "Teknoloji",
+		FooterStack:      []string{"Go 1.26 standart kütüphane", "html/template + //go:embed", "VibeHub konteyner dağıtımı"},
 		FooterDisclaimer: DisclaimerText,
 		FooterNoteTR:     "Gayriresmi öğrenci demosu. Okan Üniversitesi ile resmi bir bağı yoktur.",
-		SwitchToCode:     "en",
-		SwitchToLabel:    "EN",
 	}
 }
 
 func englishBundle() Bundle {
 	return Bundle{
 		LangCode:         "en",
+		SkipLink:         "Skip to main content",
+		MenuLabel:        "Menu",
+		LangLabel:        "Language",
+		BreadcrumbLabel:  "Breadcrumb",
 		SiteTitle:        "Okan University Computer Engineering — Student Showcase",
 		UniversityName:   "OKAN UNIVERSITY",
 		DepartmentName:   "Computer Engineering Department",
@@ -283,8 +366,16 @@ func englishBundle() Bundle {
 		HeroSubtitle:     "A stateless Go standard-library web application demonstrating software quality, clean architecture, and cloud-native engineering practices.",
 		HeroPrimaryCTA:   "Open Control Panel",
 		HeroSecondaryCTA: "Try AI Chat",
-		ConsoleTitle:     "ceng-pcb-telemetry // live status feed",
-		ConsoleBadge:     "SIMULATED LIVE",
+		HeroStats: []Stat{
+			{Value: "0", Label: "external CDN requests"},
+			{Value: "TR · EN", Label: "bilingual interface"},
+			{Value: "20 s", Label: "graceful shutdown budget"},
+		},
+		HeroImageAlt:  "Original printed circuit board illustration with copper traces and a central CENG processor",
+		ConsoleTitle:  "ceng-pcb-telemetry // live status feed",
+		ConsoleBadge:  "SIMULATED LIVE",
+		ConsolePause:  "Pause",
+		ConsoleResume: "Resume",
 		ConsoleLines: []string{
 			"[00:01] SYS  boot okan-ceng/pcb-showcase go1.26 stateless=true",
 			"[00:02] NET  http listener bound on :8080 (read-header-timeout=5s)",
@@ -315,6 +406,10 @@ func englishBundle() Bundle {
 				Body:  "Machine learning, language-model integration, and observable distributed data pipelines.",
 			},
 		},
+		FeaturesHeading:   "Explore the Platform",
+		FeaturesLead:      "Each module switches on through environment variables and degrades safely when it is not configured.",
+		FeatureOpen:       "Open",
+		FormSending:       "Sending…",
 		ChatTitle:         "Department AI Chat",
 		ChatSubtitle:      "Connects to the configured VK_LLM_* endpoint to answer technical and department questions.",
 		ChatNotConfigured: "AI not configured",
@@ -324,6 +419,17 @@ func englishBundle() Bundle {
 		ChatReplyHeading:  "Assistant Reply",
 		ChatValidationErr: "Please enter a non-empty message.",
 		ChatServiceErr:    "The AI service is currently unavailable. Please try again later.",
+		ChatEmptyTitle:    "Start with a question",
+		ChatEmptyBody:     "Ask about the department, courses, or software engineering — or pick one of the suggestions.",
+		ChatSuggestLabel:  "Suggested questions",
+		ChatSuggestions: []string{
+			"How do you design a stateless Go web service?",
+			"Which tests matter most for software quality?",
+			"What do students learn in embedded systems?",
+		},
+		ChatYouLabel:      "You",
+		ChatBotLabel:      "Assistant",
+		ChatShortcutHint:  "Press Ctrl + Enter to send",
 		MailTitle:         "Contact Form",
 		MailSubtitle:      "Dispatches messages via the configured VK_MAIL_* backend when enabled.",
 		MailDisabled:      "Contact form is currently disabled (VK_MAIL_* not configured).",
@@ -335,6 +441,13 @@ func englishBundle() Bundle {
 		MailSentSuccess:   "Your message has been sent.",
 		MailValidationErr: "Please complete all fields with valid information.",
 		MailServiceErr:    "Unable to send message right now. Please try again later.",
+		MailEmailHint:     "Format: name@example.edu",
+		MailAsideTitle:    "What happens to your message?",
+		MailAsidePoints: []string{
+			"The form is relayed over SMTP to the department contact address only.",
+			"Inputs are validated server-side for length and format.",
+			"Your personal data is never written to logs.",
+		},
 		AppTitle:          "Linked Components Control Panel",
 		AppSubtitle:       "Platform components detected solely by VibeHub environment variable presence.",
 		AppSecurityNote:   "Security rule: This panel reports presence only. Secret values, credentials, and tokens are never displayed.",
@@ -343,6 +456,11 @@ func englishBundle() Bundle {
 		AppColStatus:      "Status",
 		StatusConfigured:  "Configured",
 		StatusNotSet:      "Not configured",
+		AppSumConfigured:  "Components configured",
+		AppSumExposed:     "Secret values displayed",
+		AppSumExposedNote: "Status is shown, never values",
+		AppSumMode:        "Detection mode",
+		AppSumModeValue:   "Presence only",
 		ComponentLabels: map[string]string{
 			"database": "Database",
 			"redis":    "Redis Cache",
@@ -351,9 +469,11 @@ func englishBundle() Bundle {
 			"mail":     "Mail / SMTP Backend",
 			"auth":     "SSO Authentication",
 		},
+		FooterTagline:    "A stateless, CDN-free Go showcase built for the software quality course.",
+		FooterNavHeading: "Pages",
+		FooterStackTitle: "Stack",
+		FooterStack:      []string{"Go 1.26 standard library", "html/template + //go:embed", "VibeHub container deploy"},
 		FooterDisclaimer: DisclaimerText,
 		FooterNoteTR:     "",
-		SwitchToCode:     "tr",
-		SwitchToLabel:    "TR",
 	}
 }

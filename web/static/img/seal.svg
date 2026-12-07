@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Faculty Circular Three-Column Seal">
-  <circle cx="32" cy="32" r="30" fill="#0b1e3d" stroke="#d4a853" stroke-width="2.5"/>
-  <circle cx="32" cy="32" r="25" fill="none" stroke="#a6192e" stroke-width="2"/>
+  <circle cx="32" cy="32" r="30" fill="#104b8f" stroke="#ead648" stroke-width="2.5"/>
+  <circle cx="32" cy="32" r="25" fill="none" stroke="#d01123" stroke-width="2"/>
   <!-- Pediment / lintel -->
-  <polygon points="15,22 32,13 49,22" fill="#f5f7fa"/>
-  <rect x="15" y="22" width="34" height="3" rx="1" fill="#d4a853"/>
+  <polygon points="15,22 32,13 49,22" fill="#ffffff"/>
+  <rect x="15" y="22" width="34" height="3" rx="1" fill="#ead648"/>
   <!-- Three columns inside the circle -->
-  <rect x="19" y="26" width="5" height="19" rx="1" fill="#f5f7fa"/>
-  <rect x="29.5" y="26" width="5" height="19" rx="1" fill="#f5f7fa"/>
-  <rect x="40" y="26" width="5" height="19" rx="1" fill="#f5f7fa"/>
+  <rect x="19" y="26" width="5" height="19" rx="1" fill="#ffffff"/>
+  <rect x="29.5" y="26" width="5" height="19" rx="1" fill="#ffffff"/>
+  <rect x="40" y="26" width="5" height="19" rx="1" fill="#ffffff"/>
   <!-- Base stylobate -->
-  <rect x="15" y="45" width="34" height="3.5" rx="1" fill="#d4a853"/>
-  <rect x="13" y="49" width="38" height="2.5" rx="1" fill="#a6192e"/>
+  <rect x="15" y="45" width="34" height="3.5" rx="1" fill="#ead648"/>
+  <rect x="13" y="49" width="38" height="2.5" rx="1" fill="#d01123"/>
 </svg>

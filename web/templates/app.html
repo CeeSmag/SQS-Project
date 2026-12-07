@@ -1,37 +1,67 @@
 {{define "content"}}
-<section class="page-section">
+<section class="page-hero">
   <div class="container">
-    <h1>{{.T.AppTitle}}</h1>
-    <p class="section-lead">{{.T.AppSubtitle}}</p>
-
-    <div class="card">
-      <p>{{.T.AppSecurityNote}}</p>
-
-      <table class="status-table">
-        <thead>
-          <tr>
-            <th>{{.T.AppColComponent}}</th>
-            <th>{{.T.AppColEnvVar}}</th>
-            <th>{{.T.AppColStatus}}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .Components}}
-          <tr>
-            <td><strong>{{.Label}}</strong></td>
-            <td><code>{{.EnvPattern}}</code></td>
-            <td>
-              {{if .IsConfigured}}
-                <span class="status-badge configured">{{$.T.StatusConfigured}}</span>
-              {{else}}
-                <span class="status-badge not-configured">{{$.T.StatusNotSet}}</span>
-              {{end}}
-            </td>
-          </tr>
-          {{end}}
-        </tbody>
-      </table>
+    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
+      <ol role="list">
+        <li><a href="/">{{.T.NavHome}}</a></li>
+        <li aria-current="page">{{.T.NavApp}}</li>
+      </ol>
+    </nav>
+    <div class="page-hero-row">
+      <div>
+        <h1 class="page-title">{{.T.AppTitle}}</h1>
+        <p class="page-lead">{{.T.AppSubtitle}}</p>
+      </div>
+      <span class="status-pill {{if .ConfiguredCount}}is-on{{else}}is-off{{end}}">
+        <span class="status-dot" aria-hidden="true"></span>{{.ConfiguredCount}} / {{.TotalCount}}
+      </span>
     </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="stat-grid">
+      <div class="stat-card">
+        <p class="stat-label">{{.T.AppSumConfigured}}</p>
+        <p class="stat-value">{{.ConfiguredCount}}<span class="stat-total"> / {{.TotalCount}}</span></p>
+        <progress class="stat-progress" max="{{.TotalCount}}" value="{{.ConfiguredCount}}">{{.ConfiguredCount}} / {{.TotalCount}}</progress>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">{{.T.AppSumExposed}}</p>
+        <p class="stat-value">0</p>
+        <p class="stat-foot">{{template "icon" "shield"}}<span>{{.T.AppSumExposedNote}}</span></p>
+      </div>
+      <div class="stat-card">
+        <p class="stat-label">{{.T.AppSumMode}}</p>
+        <p class="stat-value stat-value-sm">{{.T.AppSumModeValue}}</p>
+        <p class="stat-foot"><code>os.Getenv(k) != ""</code></p>
+      </div>
+    </div>
+
+    <div class="callout">
+      {{template "icon" "lock"}}
+      <p>{{.T.AppSecurityNote}}</p>
+    </div>
+
+    <ul class="component-grid" role="list" aria-label="{{.T.AppColComponent}}">
+      {{range .Components}}
+      <li class="component-card {{if .IsConfigured}}is-on{{else}}is-off{{end}}">
+        <div class="component-top">
+          <span class="component-icon">{{template "icon" .Key}}</span>
+          <p class="status-badge {{if .IsConfigured}}is-on{{else}}is-off{{end}}">
+            <span class="visually-hidden">{{$.T.AppColStatus}}: </span>
+            <span class="status-dot" aria-hidden="true"></span>
+            {{if .IsConfigured}}{{$.T.StatusConfigured}}{{else}}{{$.T.StatusNotSet}}{{end}}
+          </p>
+        </div>
+        <h2 class="component-title">{{.Label}}</h2>
+        <p class="component-env">
+          <span class="visually-hidden">{{$.T.AppColEnvVar}}: </span><code>{{.EnvPattern}}</code>
+        </p>
+      </li>
+      {{end}}
+    </ul>
   </div>
 </section>
 {{end}}

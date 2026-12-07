@@ -41,11 +41,13 @@ func TestRun_GracefulShutdownAndProbes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("GET %s failed: %v", path, err)
 		}
+		_, _ = io.Copy(io.Discard, resp.Body)
 		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			t.Errorf("GET %s status = %d, want %d", path, resp.StatusCode, http.StatusOK)
 		}
 	}
+	client.CloseIdleConnections()
 
 	cancel()
 

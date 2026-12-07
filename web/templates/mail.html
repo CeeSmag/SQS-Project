@@ -1,50 +1,137 @@
 {{define "content"}}
-<section class="page-section">
+<section class="page-hero">
   <div class="container">
-    <h1>{{.T.MailTitle}}</h1>
-    <p class="section-lead">{{.T.MailSubtitle}}</p>
+    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
+      <ol role="list">
+        <li><a href="/">{{.T.NavHome}}</a></li>
+        <li aria-current="page">{{.T.NavMail}}</li>
+      </ol>
+    </nav>
+    <div class="page-hero-row">
+      <div>
+        <h1 class="page-title">{{.T.MailTitle}}</h1>
+        <p class="page-lead">{{.T.MailSubtitle}}</p>
+      </div>
+      {{if .MailConfigured}}
+        <span class="status-pill is-on"><span class="status-dot" aria-hidden="true"></span>{{.T.StatusConfigured}}</span>
+      {{else}}
+        <span class="status-pill is-off"><span class="status-dot" aria-hidden="true"></span>{{.T.StatusNotSet}}</span>
+      {{end}}
+    </div>
+  </div>
+</section>
 
-    <div class="card">
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="panel">
       {{if not .MailConfigured}}
-        <div class="alert alert-warn" role="status">{{.T.MailDisabled}}</div>
+        <div class="alert alert-warn" role="status">{{template "icon" "lock"}}<span>{{.T.MailDisabled}}</span></div>
       {{end}}
 
       {{if .ErrorMessage}}
-        <div class="alert alert-err" role="alert">{{.ErrorMessage}}</div>
+        <div class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.ErrorMessage}}</span></div>
       {{end}}
 
       {{if .SuccessMessage}}
-        <div class="alert alert-ok" role="status">{{.SuccessMessage}}</div>
+        <div class="alert alert-ok" role="status">{{template "icon" "check"}}<span>{{.SuccessMessage}}</span></div>
       {{end}}
 
-      <form class="form-grid" method="POST" action="/mail">
-        <div class="field">
-          <label for="name">{{.T.MailNameLabel}}</label>
-          <input id="name" name="name" type="text" maxlength="120" value="{{.FormName}}" {{if not .MailConfigured}}disabled{{end}}>
-        </div>
+      <form class="form-grid" method="POST" action="/mail" data-enhanced-form>
+        <div class="form-row">
+          <div class="field">
+            <label for="name">{{.T.MailNameLabel}}</label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              autocomplete="name"
+              enterkeyhint="next"
+              maxlength="120"
+              value="{{.FormName}}"
+              data-error="name-error"
+              {{if .MailConfigured}}required{{else}}disabled{{end}}
+            >
+            <div id="name-error" class="error-msg">{{.T.MailValidationErr}}</div>
+          </div>
 
-        <div class="field">
-          <label for="email">{{.T.MailEmailLabel}}</label>
-          <input id="email" name="email" type="email" maxlength="254" value="{{.FormEmail}}" {{if not .MailConfigured}}disabled{{end}}>
+          <div class="field">
+            <label for="email">{{.T.MailEmailLabel}}</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autocomplete="email"
+              enterkeyhint="next"
+              maxlength="254"
+              value="{{.FormEmail}}"
+              aria-describedby="email-hint"
+              data-error="email-error"
+              {{if .MailConfigured}}required{{else}}disabled{{end}}
+            >
+            <span id="email-hint" class="field-hint">{{.T.MailEmailHint}}</span>
+            <div id="email-error" class="error-msg">{{.T.MailValidationErr}}</div>
+          </div>
         </div>
 
         <div class="field">
           <label for="subject">{{.T.MailSubjectLabel}}</label>
-          <input id="subject" name="subject" type="text" maxlength="200" value="{{.FormSubject}}" {{if not .MailConfigured}}disabled{{end}}>
+          <input
+            id="subject"
+            name="subject"
+            type="text"
+            enterkeyhint="next"
+            maxlength="200"
+            value="{{.FormSubject}}"
+            data-error="subject-error"
+            {{if .MailConfigured}}required{{else}}disabled{{end}}
+          >
+          <div id="subject-error" class="error-msg">{{.T.MailValidationErr}}</div>
         </div>
 
         <div class="field">
-          <label for="body">{{.T.MailMessageLabel}}</label>
-          <textarea id="body" name="body" rows="5" maxlength="4000" {{if not .MailConfigured}}disabled{{end}}>{{.FormBody}}</textarea>
+          <div class="field-top">
+            <label for="body">{{.T.MailMessageLabel}}</label>
+            <span class="counter" data-counter-for="body" aria-hidden="true"></span>
+          </div>
+          <textarea
+            id="body"
+            name="body"
+            rows="6"
+            enterkeyhint="send"
+            maxlength="4000"
+            data-error="body-error"
+            {{if .MailConfigured}}required{{else}}disabled{{end}}
+          >{{.FormBody}}</textarea>
+          <div id="body-error" class="error-msg">{{.T.MailValidationErr}}</div>
         </div>
 
-        <div>
-          <button class="btn-primary" type="submit" {{if not .MailConfigured}}disabled{{end}}>
-            {{.T.MailSubmit}}
-          </button>
+        <div class="form-actions">
+          <button
+            class="btn btn-primary"
+            type="submit"
+            data-sending-label="{{.T.FormSending}}"
+            {{if not .MailConfigured}}disabled{{end}}
+          >{{template "icon" "send"}}<span>{{.T.MailSubmit}}</span></button>
         </div>
       </form>
     </div>
+
+    <aside class="panel panel-muted" aria-labelledby="mail-aside-title">
+      <span class="aside-icon">{{template "icon" "shield"}}</span>
+      <h2 id="mail-aside-title" class="aside-title">{{.T.MailAsideTitle}}</h2>
+      <ul class="check-list" role="list">
+        {{range .T.MailAsidePoints}}
+        <li>{{template "icon" "check"}}<span>{{.}}</span></li>
+        {{end}}
+      </ul>
+      <div class="aside-meta">
+        <img src="/static/img/seal.svg" alt="" width="36" height="36">
+        <div>
+          <p class="aside-meta-title">{{.T.DepartmentName}}</p>
+          <p class="aside-meta-sub"><code>VK_MAIL_*</code></p>
+        </div>
+      </div>
+    </aside>
   </div>
 </section>
 {{end}}

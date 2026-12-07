@@ -24,12 +24,15 @@ Every rendered HTML page MUST include the footer note:
 | **UI-01** | **Bilingual Support (TR Default, EN Optional)** | Site renders in **Turkish (`tr`)** by default. Users can switch between `tr` and **English (`en`)** via a query parameter (`?lang=en` / `?lang=tr`) or cookie. Query parameter selection persists in a cookie for subsequent requests; invalid values fall back to `tr`. |
 | **UI-02** | **Navy & Crimson Palette** | Visual design uses a navy and crimson palette with readable contrast across all surfaces. The official university logo MAY be used if sourced cleanly and self-hosted; otherwise use original assets. |
 | **UI-03** | **Navy Header & Responsive Breakpoint** | Header uses a navy background. Secondary navigation links MUST be hidden at viewport width `<= 1200px` (`@media (max-width: 1200px)`) so the header does not clip. |
-| **UI-04** | **Original SVG Circular Seal** | Header displays an original SVG circular seal containing **three columns inside a circle**. |
+| **UI-04** | **Original SVG Circular Seal** | Header displays an original SVG circular seal containing **three columns inside a circle** (`class="brand-seal"`), shown at every viewport width. It may sit beside the self-hosted official logo (UI-02). |
 | **UI-05** | **Black Faculty Strip** | A full-width black faculty strip sits directly beneath the navy header displaying the faculty/department banner. |
 | **UI-06** | **PCB-Style Hero Visual** | Landing page hero displays an original circuit-board (PCB) style image (original SVG or self-hosted raster image). |
 | **UI-07** | **Fake Live Console Panel** | Landing page displays a simulated live console panel with scrolling status lines. |
 | **UI-08** | **Self-Hosted Fonts & Zero CDNs** | Self-host **Red Hat Display** and **Red Hat Text** font files from local static assets via `@font-face`. External CDNs are strictly forbidden across all HTML, CSS, and JS assets. |
 | **UI-09** | **Footer Disclaimer** | Every page renders `"Unofficial student demo. Not affiliated with Okan University."` in the footer. |
+| **UI-10** | **Responsive Navigation & Theming** | At `<= 880px` primary navigation collapses into an accessible popover menu without JavaScript. Surfaces follow `prefers-color-scheme` (light/dark) while keeping navy header/footer. Motion (console feed, reveals, floating chips) is disabled under `prefers-reduced-motion: reduce`. |
+| **UI-11** | **Localized Copy Only** | All visible labels (including ARIA labels, button states, and console controls) come from the `i18n` bundle; templates and JavaScript contain no hard-coded Turkish or English copy. Both bundles must be complete and the same shape (enforced by `TestGet_BundlesAreComplete`). |
+| **UI-12** | **Cache-Safe Assets** | CSS and JS are referenced with a content-hash query (`?v=<hash>`) so cached copies are replaced on every deploy that changes them. |
 
 ---
 

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
@@ -65,6 +67,62 @@ func newTestHandler(t *testing.T, deps handler.Deps) *handler.Handler {
 		t.Fatalf("handler.New() unexpected error = %v", err)
 	}
 	return h
+}
+
+// TestNew_AssetVersionTracksContent ensures stylesheet URLs change whenever the
+// embedded CSS changes, so browsers never pair new HTML with a stale cached
+// stylesheet after a deploy.
+func TestNew_AssetVersionTracksContent(t *testing.T) {
+	t.Parallel()
+
+	cssURL := func(t *testing.T, assets fs.FS) string {
+		t.Helper()
+
+		h := newTestHandler(t, handler.Deps{Assets: assets})
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		rec := httptest.NewRecorder()
+		h.Home(rec, req)
+
+		_, rest, found := strings.Cut(rec.Body.String(), `href="/static/css/main.css?v=`)
+		if !found {
+			t.Fatalf("versioned stylesheet link missing from home HTML")
+		}
+		version, _, _ := strings.Cut(rest, `"`)
+		return version
+	}
+
+	original := copyFS(t, web.Assets)
+	changed := copyFS(t, web.Assets)
+	changed["static/css/main.css"].Data = append(changed["static/css/main.css"].Data, []byte("\n/* changed */\n")...)
+
+	first, again, edited := cssURL(t, original), cssURL(t, copyFS(t, web.Assets)), cssURL(t, changed)
+	if first == "" || first != again {
+		t.Errorf("asset version not stable for identical content: %q vs %q", first, again)
+	}
+	if first == edited {
+		t.Errorf("asset version %q did not change after css content changed", first)
+	}
+}
+
+func copyFS(t *testing.T, src fs.FS) fstest.MapFS {
+	t.Helper()
+
+	out := fstest.MapFS{}
+	err := fs.WalkDir(src, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(src, path)
+		if err != nil {
+			return err
+		}
+		out[path] = &fstest.MapFile{Data: data}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("copying embedded assets: %v", err)
+	}
+	return out
 }
 
 func TestHandler_HealthzAndReadyz(t *testing.T) {
@@ -123,7 +181,11 @@ func TestHandler_HomeAndLocalization(t *testing.T) {
 			"/static/img/pcb-hero.svg",
 			`id="live-console-output"`,
 			`class="brand-seal"`,
+			`src="/static/img/seal.svg"`,
 			`class="faculty-strip"`,
+			`/static/css/main.css?v=`,
+			`/static/js/console.js?v=`,
+			`href="/?lang=en"`,
 		}
 		for _, fragment := range required {
 			if !strings.Contains(body, fragment) {
@@ -225,6 +287,54 @@ func TestHandler_Chat(t *testing.T) {
 		}
 		if strings.Contains(body, "<script>alert(1)</script>") {
 			t.Errorf("unescaped script tag found in chat response")
+		}
+	})
+
+	t.Run("configured get renders suggested prompts", func(t *testing.T) {
+		t.Parallel()
+
+		h := newTestHandler(t, handler.Deps{
+			Chat: &fakeChatClient{isConfigured: true},
+		})
+
+		req := httptest.NewRequest(http.MethodGet, "/chat?lang=en", nil)
+		rec := httptest.NewRecorder()
+		h.ChatGet(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		for _, want := range []string{"data-suggest=", "/static/js/forms.js?v="} {
+			if !strings.Contains(body, want) {
+				t.Errorf("/chat response missing %q", want)
+			}
+		}
+	})
+
+	t.Run("post echoes user prompt escaped in the conversation", func(t *testing.T) {
+		t.Parallel()
+
+		h := newTestHandler(t, handler.Deps{
+			Chat: &fakeChatClient{isConfigured: true, reply: "ok"},
+		})
+
+		const prompt = `<img src=x onerror=alert(1)>`
+		form := url.Values{"prompt": {prompt}}
+		req := httptest.NewRequest(http.MethodPost, "/chat", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		rec := httptest.NewRecorder()
+		h.ChatPost(rec, req)
+
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+		}
+		body := rec.Body.String()
+		if strings.Contains(body, prompt) {
+			t.Errorf("unescaped user prompt found in chat response")
+		}
+		if !strings.Contains(body, "&lt;img src=x onerror=alert(1)&gt;") {
+			t.Errorf("escaped user prompt bubble missing from chat response")
 		}
 	})
 
@@ -374,6 +484,54 @@ func TestHandler_AppNeverLeaksSecrets(t *testing.T) {
 		if strings.Contains(body, secret) {
 			t.Fatalf("/app leaked secret value %q into HTML", secret)
 		}
+	}
+}
+
+func TestHandler_AppSummaryCounts(t *testing.T) {
+	t.Parallel()
+
+	components := []config.Component{
+		{Key: "database", EnvPattern: "DATABASE_URL", IsConfigured: true},
+		{Key: "redis", EnvPattern: "REDIS_URL", IsConfigured: false},
+		{Key: "rustfs", EnvPattern: "RUSTFS_*", IsConfigured: true},
+	}
+
+	tests := []struct {
+		name  string
+		lang  string
+		wants []string
+	}{
+		{
+			name:  "english summary reports configured over total",
+			lang:  "en",
+			wants: []string{`max="3"`, `value="2"`, "2 / 3", "Components configured", "Presence only"},
+		},
+		{
+			name:  "turkish summary reports configured over total",
+			lang:  "tr",
+			wants: []string{`max="3"`, `value="2"`, "2 / 3", "Yapılandırılan bileşen", "Yalnızca varlık"},
+		},
+	}
+
+	h := newTestHandler(t, handler.Deps{Components: components})
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequest(http.MethodGet, "/app?lang="+tt.lang, nil)
+			rec := httptest.NewRecorder()
+			h.App(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+			}
+			body := rec.Body.String()
+			for _, want := range tt.wants {
+				if !strings.Contains(body, want) {
+					t.Errorf("/app response missing %q", want)
+				}
+			}
+		})
 	}
 }
 

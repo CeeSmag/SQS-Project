@@ -33,3 +33,11 @@ Incoming HTTP Request
 - All HTML templates, self-hosted `Red Hat Display` & `Red Hat Text` WOFF2 fonts, CSS, JS, and original SVG artwork are compiled into the Go binary via `//go:embed`.
 - Multi-stage `Dockerfile` (`golang:1.26-alpine` → pinned `alpine:3.21`) runs as non-root `USER 65532`, exposes `8080`, and probes `/healthz`.
 - `SIGTERM` triggers `http.Server.Shutdown` with a 20-second deadline to drain active requests cleanly.
+
+## Front-End Structure
+
+- `web/templates/layout.html` holds the shared shell (sticky header, popover mobile menu, faculty strip, footer) and an `icon` sub-template: inline 24px stroke SVGs that inherit `currentColor`. Component keys from `config` (`database`, `redis`, `rustfs`, `llm`, `mail`, `auth`) double as icon names.
+- `web/static/css/main.css` uses cascade layers (`reset, base, theme, layout, components, utilities`). Design tokens live in the `theme` layer; light values come first and `light-dark()` switches them for dark mode where supported.
+- JavaScript is progressive enhancement only. `console.js` color-codes the server-rendered log lines and appends simulated ones. `forms.js` adds accessible validation feedback, character counters, suggested chat prompts, and a busy state that blocks double submits. Pages work without JavaScript.
+- CSP compatibility: no inline `<script>`, no `style=""` attributes, and all dynamic text goes through `textContent`.
+- Cache busting: `handler.New` hashes the embedded CSS/JS (`assetVersion`) and templates append `?v=<hash>` to asset URLs.

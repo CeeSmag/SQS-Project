@@ -3,6 +3,7 @@ package i18n_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"testing"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
@@ -143,5 +144,53 @@ func TestGet(t *testing.T) {
 		if len(bundle.ConsoleLines) == 0 {
 			t.Errorf("lang %v ConsoleLines is empty", lang)
 		}
+	}
+}
+
+// TestGet_BundlesAreComplete guards template copy: every visible label must be
+// translated in both languages, and list-shaped copy must have the same shape
+// in Turkish and English so layouts do not differ between locales.
+func TestGet_BundlesAreComplete(t *testing.T) {
+	t.Parallel()
+
+	// optionalByLang lists fields that may legitimately be empty per language.
+	optionalByLang := map[string]map[string]bool{
+		"en": {"FooterNoteTR": true},
+	}
+
+	tr := reflect.ValueOf(i18n.Get(i18n.LangTR))
+	en := reflect.ValueOf(i18n.Get(i18n.LangEN))
+	typ := tr.Type()
+
+	for i := range typ.NumField() {
+		field := typ.Field(i)
+		t.Run(field.Name, func(t *testing.T) {
+			t.Parallel()
+
+			trVal, enVal := tr.Field(i), en.Field(i)
+			for _, lv := range []struct {
+				name string
+				val  reflect.Value
+			}{
+				{name: "tr", val: trVal},
+				{name: "en", val: enVal},
+			} {
+				if optionalByLang[lv.name][field.Name] {
+					continue
+				}
+				if lv.val.Kind() == reflect.String && lv.val.String() == "" {
+					t.Errorf("%s bundle has empty %s", lv.name, field.Name)
+				}
+				if (lv.val.Kind() == reflect.Slice || lv.val.Kind() == reflect.Map) && lv.val.Len() == 0 {
+					t.Errorf("%s bundle has empty %s", lv.name, field.Name)
+				}
+			}
+
+			if trVal.Kind() == reflect.Slice || trVal.Kind() == reflect.Map {
+				if trVal.Len() != enVal.Len() {
+					t.Errorf("%s length differs: tr=%d en=%d", field.Name, trVal.Len(), enVal.Len())
+				}
+			}
+		})
 	}
 }

@@ -1,43 +1,103 @@
 {{define "content"}}
-<section class="page-section">
+<section class="page-hero">
   <div class="container">
-    <h1>{{.T.ChatTitle}}</h1>
-    <p class="section-lead">{{.T.ChatSubtitle}}</p>
-
-    <div class="card">
-      {{if not .ChatConfigured}}
-        <div class="alert alert-warn" role="status">{{.T.ChatNotConfigured}}</div>
+    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
+      <ol role="list">
+        <li><a href="/">{{.T.NavHome}}</a></li>
+        <li aria-current="page">{{.T.NavChat}}</li>
+      </ol>
+    </nav>
+    <div class="page-hero-row">
+      <div>
+        <h1 class="page-title">{{.T.ChatTitle}}</h1>
+        <p class="page-lead">{{.T.ChatSubtitle}}</p>
+      </div>
+      {{if .ChatConfigured}}
+        <span class="status-pill is-on"><span class="status-dot" aria-hidden="true"></span>{{.T.StatusConfigured}}</span>
+      {{else}}
+        <span class="status-pill is-off"><span class="status-dot" aria-hidden="true"></span>{{.T.StatusNotSet}}</span>
       {{end}}
+    </div>
+  </div>
+</section>
 
-      {{if .ErrorMessage}}
-        <div class="alert alert-err" role="alert">{{.ErrorMessage}}</div>
-      {{end}}
-
-      <form class="form-grid" method="POST" action="/chat">
-        <div class="field">
-          <label for="prompt">{{.T.ChatPromptLabel}}</label>
-          <textarea
-            id="prompt"
-            name="prompt"
-            rows="4"
-            maxlength="2000"
-            placeholder="{{.T.ChatPromptHint}}"
-            {{if not .ChatConfigured}}disabled{{end}}
-          >{{.Prompt}}</textarea>
+<section class="section section-tight">
+  <div class="container container-narrow">
+    <div class="chat-window">
+      <div class="chat-head">
+        <span class="avatar avatar-bot">{{template "icon" "spark"}}</span>
+        <div class="chat-head-text">
+          <p class="chat-head-title">{{.T.ChatBotLabel}}</p>
+          <p class="chat-head-sub">
+            <span class="status-dot {{if .ChatConfigured}}is-on{{else}}is-off{{end}}" aria-hidden="true"></span>
+            <code>VK_LLM_*</code>
+          </p>
         </div>
-        <div>
-          <button class="btn-primary" type="submit" {{if not .ChatConfigured}}disabled{{end}}>
-            {{.T.ChatSubmit}}
-          </button>
+      </div>
+
+      <div class="chat-body" data-chat-body>
+        {{if not .ChatConfigured}}
+          <div class="alert alert-warn" role="status">{{template "icon" "alert"}}<span>{{.T.ChatNotConfigured}}</span></div>
+        {{end}}
+
+        {{if .ErrorMessage}}
+          <div class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.ErrorMessage}}</span></div>
+        {{end}}
+
+        {{if .Reply}}
+          <div class="msg msg-user">
+            <span class="msg-meta">{{.T.ChatYouLabel}}</span>
+            <div class="bubble">{{.Prompt}}</div>
+          </div>
+          <div class="msg msg-bot" role="status">
+            <h2 class="msg-meta">{{.T.ChatReplyHeading}}</h2>
+            <div class="bubble">{{.Reply}}</div>
+          </div>
+        {{else}}
+          <div class="chat-empty">
+            <span class="chat-empty-icon">{{template "icon" "chat"}}</span>
+            <h2 class="chat-empty-title">{{.T.ChatEmptyTitle}}</h2>
+            <p class="chat-empty-body">{{.T.ChatEmptyBody}}</p>
+            {{if .ChatConfigured}}
+              <ul class="suggestions" role="list" aria-label="{{.T.ChatSuggestLabel}}" data-suggestions hidden>
+                {{range .T.ChatSuggestions}}
+                <li><button class="suggestion" type="button" data-suggest="{{.}}">{{.}}</button></li>
+                {{end}}
+              </ul>
+            {{end}}
+          </div>
+        {{end}}
+      </div>
+
+      <form class="composer" method="POST" action="/chat" data-enhanced-form>
+        <div class="field">
+          <div class="field-top">
+            <label for="prompt">{{.T.ChatPromptLabel}}</label>
+            <span class="counter" data-counter-for="prompt" aria-hidden="true"></span>
+          </div>
+          <div class="composer-box">
+            <textarea
+              id="prompt"
+              name="prompt"
+              rows="2"
+              maxlength="2000"
+              enterkeyhint="send"
+              placeholder="{{.T.ChatPromptHint}}"
+              aria-describedby="prompt-hint"
+              data-error="prompt-error"
+              {{if .ChatConfigured}}required{{else}}disabled{{end}}
+            >{{if not .Reply}}{{.Prompt}}{{end}}</textarea>
+            <button
+              class="btn btn-primary send-btn"
+              type="submit"
+              data-sending-label="{{.T.FormSending}}"
+              {{if not .ChatConfigured}}disabled{{end}}
+            >{{template "icon" "send"}}<span class="send-text">{{.T.ChatSubmit}}</span></button>
+          </div>
+          <div id="prompt-error" class="error-msg">{{.T.ChatValidationErr}}</div>
+          <p id="prompt-hint" class="field-hint">{{.T.ChatShortcutHint}}</p>
         </div>
       </form>
-
-      {{if .Reply}}
-        <div class="reply-box">
-          <h3>{{.T.ChatReplyHeading}}</h3>
-          <div>{{.Reply}}</div>
-        </div>
-      {{end}}
     </div>
   </div>
 </section>
