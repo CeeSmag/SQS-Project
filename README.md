@@ -25,6 +25,34 @@ curl -i http://localhost:8080/healthz
 curl -i http://localhost:8080/readyz
 ```
 
+### Run with Docker
+
+Start the Docker daemon first (`sudo systemctl start docker` on Linux).
+
+```bash
+docker build -t faculty-pcb-showcase .
+docker run -d --name pcb -p 8080:8080 faculty-pcb-showcase
+```
+
+Open <http://localhost:8080/> (if port 8080 is taken, use `-p 18080:8080` and that port instead). Optional features use the same variables as [Configuration](#configuration-environment-variables), passed with `-e`, e.g. `-e VK_LLM_API_KEY=...`.
+
+Checks:
+
+```bash
+curl -i http://localhost:8080/healthz
+curl -i http://localhost:8080/readyz
+docker inspect pcb --format '{{.State.Health.Status}}'
+docker exec pcb id -u
+```
+
+Expect `200` from both probes, `healthy` after a few seconds, and UID `65532` (non-root).
+
+Stop and remove (graceful shutdown on `SIGTERM`):
+
+```bash
+docker stop pcb && docker rm pcb
+```
+
 ### Frontend UI Test (Local)
 
 Requires Go `1.26`+. Clone, then start the server:
