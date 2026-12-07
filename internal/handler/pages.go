@@ -1,0 +1,276 @@
+package handler
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+)
+
+type homeView struct {
+	baseView
+}
+
+type chatView struct {
+	baseView
+	ChatConfigured bool
+	Prompt         string
+	Reply          string
+	ErrorMessage   string
+}
+
+type mailView struct {
+	baseView
+	MailConfigured bool
+	FormName       string
+	FormEmail      string
+	FormSubject    string
+	FormBody       string
+	ErrorMessage   string
+	SuccessMessage string
+}
+
+type componentRow struct {
+	Label        string
+	EnvPattern   string
+	IsConfigured bool
+}
+
+type appView struct {
+	baseView
+	Components []componentRow
+}
+
+// Healthz responds 200 OK for container liveness probes.
+func (h *Handler) Healthz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	if _, err := w.Write([]byte(`{"status":"ok"}`)); err != nil {
+		h.logger.ErrorContext(r.Context(), "writing healthz response failed", "err", err)
+	}
+}
+
+// Readyz responds 200 OK for platform readiness probes.
+func (h *Handler) Readyz(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	if _, err := w.Write([]byte(`{"status":"ready"}`)); err != nil {
+		h.logger.ErrorContext(r.Context(), "writing readyz response failed", "err", err)
+	}
+}
+
+// Home renders the Faculty PCB Showcase landing page at "/".
+func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		http.NotFound(w, r)
+		return
+	}
+
+	lang, _ := i18n.Resolve(r)
+	bundle := i18n.Get(lang)
+	base := h.resolveBaseView(w, r, "/", bundle.NavHome)
+
+	h.render(w, r, http.StatusOK, "home.html", homeView{baseView: base})
+}
+
+// ChatGet renders the AI chat page at GET /chat.
+func (h *Handler) ChatGet(w http.ResponseWriter, r *http.Request) {
+	lang, _ := i18n.Resolve(r)
+	bundle := i18n.Get(lang)
+	base := h.resolveBaseView(w, r, "/chat", bundle.NavChat)
+
+	isConfigured := h.chat != nil && h.chat.IsConfigured()
+	h.render(w, r, http.StatusOK, "chat.html", chatView{
+		baseView:       base,
+		ChatConfigured: isConfigured,
+	})
+}
+
+// ChatPost handles AI chat form submissions at POST /chat.
+func (h *Handler) ChatPost(w http.ResponseWriter, r *http.Request) {
+	lang, _ := i18n.Resolve(r)
+	bundle := i18n.Get(lang)
+	base := h.resolveBaseView(w, r, "/chat", bundle.NavChat)
+
+	isConfigured := h.chat != nil && h.chat.IsConfigured()
+	if !isConfigured {
+		h.render(w, r, http.StatusServiceUnavailable, "chat.html", chatView{
+			baseView:       base,
+			ChatConfigured: false,
+		})
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+	if err := r.ParseForm(); err != nil {
+		h.render(w, r, http.StatusBadRequest, "chat.html", chatView{
+			baseView:       base,
+			ChatConfigured: true,
+			ErrorMessage:   bundle.ChatValidationErr,
+		})
+		return
+	}
+
+	prompt := r.FormValue("prompt")
+	reply, err := h.chat.Ask(r.Context(), prompt)
+	if err != nil {
+		status := http.StatusBadGateway
+		errMsg := bundle.ChatServiceErr
+		switch {
+		case errors.Is(err, service.ErrChatNotConfigured):
+			h.render(w, r, http.StatusServiceUnavailable, "chat.html", chatView{
+				baseView:       base,
+				ChatConfigured: false,
+			})
+			return
+		case errors.Is(err, service.ErrInvalidPrompt):
+			status = http.StatusBadRequest
+			errMsg = bundle.ChatValidationErr
+		default:
+			h.logger.ErrorContext(r.Context(), "chat request failed", "err", err)
+		}
+
+		h.render(w, r, status, "chat.html", chatView{
+			baseView:       base,
+			ChatConfigured: true,
+			Prompt:         prompt,
+			ErrorMessage:   errMsg,
+		})
+		return
+	}
+
+	h.render(w, r, http.StatusOK, "chat.html", chatView{
+		baseView:       base,
+		ChatConfigured: true,
+		Prompt:         prompt,
+		Reply:          reply,
+	})
+}
+
+// MailGet renders the contact form page at GET /mail.
+func (h *Handler) MailGet(w http.ResponseWriter, r *http.Request) {
+	lang, _ := i18n.Resolve(r)
+	bundle := i18n.Get(lang)
+	base := h.resolveBaseView(w, r, "/mail", bundle.NavMail)
+
+	isConfigured := h.mail != nil && h.mail.IsConfigured()
+	h.render(w, r, http.StatusOK, "mail.html", mailView{
+		baseView:       base,
+		MailConfigured: isConfigured,
+	})
+}
+
+// MailPost handles contact form submissions at POST /mail.
+func (h *Handler) MailPost(w http.ResponseWriter, r *http.Request) {
+	lang, _ := i18n.Resolve(r)
+	bundle := i18n.Get(lang)
+	base := h.resolveBaseView(w, r, "/mail", bundle.NavMail)
+
+	isConfigured := h.mail != nil && h.mail.IsConfigured()
+	if !isConfigured {
+		h.render(w, r, http.StatusServiceUnavailable, "mail.html", mailView{
+			baseView:       base,
+			MailConfigured: false,
+		})
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxFormBodyBytes)
+	if err := r.ParseForm(); err != nil {
+		h.render(w, r, http.StatusBadRequest, "mail.html", mailView{
+			baseView:       base,
+			MailConfigured: true,
+			ErrorMessage:   bundle.MailValidationErr,
+		})
+		return
+	}
+
+	msg := service.MailMessage{
+		Name:    r.FormValue("name"),
+		Email:   r.FormValue("email"),
+		Subject: r.FormValue("subject"),
+		Body:    r.FormValue("body"),
+	}
+
+	if err := h.mail.Send(r.Context(), msg); err != nil {
+		status := http.StatusBadGateway
+		errMsg := bundle.MailServiceErr
+		switch {
+		case errors.Is(err, service.ErrMailNotConfigured):
+			h.render(w, r, http.StatusServiceUnavailable, "mail.html", mailView{
+				baseView:       base,
+				MailConfigured: false,
+			})
+			return
+		case errors.Is(err, service.ErrInvalidMailInput):
+			status = http.StatusBadRequest
+			errMsg = bundle.MailValidationErr
+		default:
+			h.logger.ErrorContext(r.Context(), "mail send failed", "err", err)
+		}
+
+		h.render(w, r, status, "mail.html", mailView{
+			baseView:       base,
+			MailConfigured: true,
+			FormName:       msg.Name,
+			FormEmail:      msg.Email,
+			FormSubject:    msg.Subject,
+			FormBody:       msg.Body,
+			ErrorMessage:   errMsg,
+		})
+		return
+	}
+
+	h.render(w, r, http.StatusOK, "mail.html", mailView{
+		baseView:       base,
+		MailConfigured: true,
+		SuccessMessage: bundle.MailSentSuccess,
+	})
+}
+
+// App renders the linked components control panel at GET /app using env var
+// presence only (zero secret values).
+func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
+	lang, _ := i18n.Resolve(r)
+	bundle := i18n.Get(lang)
+	base := h.resolveBaseView(w, r, "/app", bundle.NavApp)
+
+	rows := make([]componentRow, 0, len(h.components))
+	for _, comp := range h.components {
+		label := bundle.ComponentLabels[comp.Key]
+		if label == "" {
+			label = comp.Key
+		}
+		rows = append(rows, componentRow{
+			Label:        label,
+			EnvPattern:   comp.EnvPattern,
+			IsConfigured: comp.IsConfigured,
+		})
+	}
+
+	h.render(w, r, http.StatusOK, "app.html", appView{
+		baseView:   base,
+		Components: rows,
+	})
+}
+
+// Login redirects to the configured SSO endpoint when VK_AUTH_URL and
+// VK_AUTH_PATH are set; otherwise redirects cleanly to "/".
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	if h.auth == nil || !h.auth.IsEnabled() {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	next := service.SanitizeNext(r.URL.Query().Get("next"))
+	http.Redirect(w, r, h.auth.LoginURL(next), http.StatusFound)
+}
+
+// Logout clears the local SSO session cookie and redirects to "/".
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	if h.auth != nil && h.auth.IsEnabled() {
+		h.auth.ClearSession(w, r)
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}

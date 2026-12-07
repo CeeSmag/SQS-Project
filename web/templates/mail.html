@@ -1,0 +1,50 @@
+{{define "content"}}
+<section class="page-section">
+  <div class="container">
+    <h1>{{.T.MailTitle}}</h1>
+    <p class="section-lead">{{.T.MailSubtitle}}</p>
+
+    <div class="card">
+      {{if not .MailConfigured}}
+        <div class="alert alert-warn" role="status">{{.T.MailDisabled}}</div>
+      {{end}}
+
+      {{if .ErrorMessage}}
+        <div class="alert alert-err" role="alert">{{.ErrorMessage}}</div>
+      {{end}}
+
+      {{if .SuccessMessage}}
+        <div class="alert alert-ok" role="status">{{.SuccessMessage}}</div>
+      {{end}}
+
+      <form class="form-grid" method="POST" action="/mail">
+        <div class="field">
+          <label for="name">{{.T.MailNameLabel}}</label>
+          <input id="name" name="name" type="text" maxlength="120" value="{{.FormName}}" {{if not .MailConfigured}}disabled{{end}}>
+        </div>
+
+        <div class="field">
+          <label for="email">{{.T.MailEmailLabel}}</label>
+          <input id="email" name="email" type="email" maxlength="254" value="{{.FormEmail}}" {{if not .MailConfigured}}disabled{{end}}>
+        </div>
+
+        <div class="field">
+          <label for="subject">{{.T.MailSubjectLabel}}</label>
+          <input id="subject" name="subject" type="text" maxlength="200" value="{{.FormSubject}}" {{if not .MailConfigured}}disabled{{end}}>
+        </div>
+
+        <div class="field">
+          <label for="body">{{.T.MailMessageLabel}}</label>
+          <textarea id="body" name="body" rows="5" maxlength="4000" {{if not .MailConfigured}}disabled{{end}}>{{.FormBody}}</textarea>
+        </div>
+
+        <div>
+          <button class="btn-primary" type="submit" {{if not .MailConfigured}}disabled{{end}}>
+            {{.T.MailSubmit}}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{{end}}

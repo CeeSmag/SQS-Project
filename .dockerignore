@@ -1,0 +1,7 @@
+.git
+.env*
+.local.env
+.vibehub/samples/
+*.md
+/bin/
+coverage.out

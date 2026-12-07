@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1
+
+FROM golang:1.26-alpine AS builder
+
+WORKDIR /src
+
+# Copy module metadata first to preserve Docker layer caching across code edits.
+COPY go.mod go.sum* ./
+RUN go mod download
+
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+COPY web/ ./web/
+
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server ./cmd/server
+
+FROM alpine:3.21
+
+RUN apk add --no-cache ca-certificates wget
+
+WORKDIR /app
+
+COPY --from=builder /out/server /app/server
+
+USER 65532
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD wget -q -O /dev/null http://127.0.0.1:${PORT:-8080}/healthz || exit 1
+
+ENTRYPOINT ["/app/server"]

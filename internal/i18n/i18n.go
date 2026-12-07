@@ -1,0 +1,359 @@
+// Package i18n resolves request language preferences (Turkish by default,
+// English optional via query parameter or cookie) and supplies localized UI
+// copy for the Faculty PCB Showcase site.
+package i18n
+
+import (
+	"net/http"
+	"strings"
+)
+
+const (
+	// CookieName is the HTTP cookie key used to persist language preference.
+	CookieName = "lang"
+	// QueryParam is the URL query parameter used to switch languages.
+	QueryParam = "lang"
+
+	// DisclaimerText is the required unofficial student showcase notice shown
+	// in every page footer.
+	DisclaimerText = "Unofficial student demo. Not affiliated with Okan University."
+)
+
+// Lang identifies a supported interface language. Zero is LangUnknown so an
+// uninitialized value is never silently treated as a selected language.
+type Lang int
+
+const (
+	// LangUnknown represents an unset or unrecognized language value.
+	LangUnknown Lang = iota
+	// LangTR represents Turkish (the default site language).
+	LangTR
+	// LangEN represents English.
+	LangEN
+)
+
+// Code returns the lowercase BCP-47 language code ("tr" or "en").
+func (l Lang) Code() string {
+	switch l {
+	case LangEN:
+		return "en"
+	default:
+		return "tr"
+	}
+}
+
+// Parse converts a language code string into a Lang value. Unknown values
+// return LangUnknown.
+func Parse(raw string) Lang {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "tr":
+		return LangTR
+	case "en":
+		return LangEN
+	default:
+		return LangUnknown
+	}
+}
+
+// Resolve determines the active language from the request's query parameter
+// first, then its language cookie, defaulting to Turkish (LangTR). The boolean
+// reports whether the language came explicitly from the query parameter so the
+// caller can persist it in a cookie.
+func Resolve(r *http.Request) (Lang, bool) {
+	if q := Parse(r.URL.Query().Get(QueryParam)); q != LangUnknown {
+		return q, true
+	}
+
+	if cookie, err := r.Cookie(CookieName); err == nil {
+		if c := Parse(cookie.Value); c != LangUnknown {
+			return c, false
+		}
+	}
+
+	return LangTR, false
+}
+
+// SetCookie persists the selected language in a SameSite=Lax HTTP cookie.
+func SetCookie(w http.ResponseWriter, r *http.Request, lang Lang) {
+	isSecure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	http.SetCookie(w, &http.Cookie{
+		Name:     CookieName,
+		Value:    lang.Code(),
+		Path:     "/",
+		MaxAge:   60 * 60 * 24 * 30,
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   isSecure,
+	})
+}
+
+// Bundle contains localized UI strings for a single language.
+type Bundle struct {
+	LangCode          string
+	SiteTitle         string
+	UniversityName    string
+	DepartmentName    string
+	FacultyStrip      string
+	NavHome           string
+	NavChat           string
+	NavMail           string
+	NavApp            string
+	NavResearch       string
+	NavLabs           string
+	NavCurriculum     string
+	NavLogin          string
+	NavLogout         string
+	HeroKicker        string
+	HeroTitle         string
+	HeroSubtitle      string
+	HeroPrimaryCTA    string
+	HeroSecondaryCTA  string
+	ConsoleTitle      string
+	ConsoleBadge      string
+	ConsoleLines      []string
+	IntroHeading      string
+	IntroLead         string
+	IntroParagraph    string
+	Pillars           []Pillar
+	ChatTitle         string
+	ChatSubtitle      string
+	ChatNotConfigured string
+	ChatPromptLabel   string
+	ChatPromptHint    string
+	ChatSubmit        string
+	ChatReplyHeading  string
+	ChatValidationErr string
+	ChatServiceErr    string
+	MailTitle         string
+	MailSubtitle      string
+	MailDisabled      string
+	MailNameLabel     string
+	MailEmailLabel    string
+	MailSubjectLabel  string
+	MailMessageLabel  string
+	MailSubmit        string
+	MailSentSuccess   string
+	MailValidationErr string
+	MailServiceErr    string
+	AppTitle          string
+	AppSubtitle       string
+	AppSecurityNote   string
+	AppColComponent   string
+	AppColEnvVar      string
+	AppColStatus      string
+	StatusConfigured  string
+	StatusNotSet      string
+	ComponentLabels   map[string]string
+	FooterDisclaimer  string
+	FooterNoteTR      string
+	SwitchToCode      string
+	SwitchToLabel     string
+}
+
+// Pillar describes one highlight card in the landing page department intro.
+type Pillar struct {
+	Code  string
+	Title string
+	Body  string
+}
+
+// Get returns the translation bundle for the requested language, defaulting to
+// Turkish when lang is LangUnknown.
+func Get(lang Lang) Bundle {
+	if lang == LangEN {
+		return englishBundle()
+	}
+	return turkishBundle()
+}
+
+func turkishBundle() Bundle {
+	return Bundle{
+		LangCode:         "tr",
+		SiteTitle:        "Okan Üniversitesi Bilgisayar Mühendisliği — Öğrenci Vitrin Projesi",
+		UniversityName:   "OKAN ÜNİVERSİTESİ",
+		DepartmentName:   "Bilgisayar Mühendisliği Bölümü",
+		FacultyStrip:     "MÜHENDİSLİK VE DOĞA BİLİMLERİ FAKÜLTESİ · BİLGİSAYAR MÜHENDİSLİĞİ · FACULTY PCB SHOWCASE",
+		NavHome:          "Ana Sayfa",
+		NavChat:          "AI Sohbet",
+		NavMail:          "İletişim",
+		NavApp:           "Kontrol Paneli",
+		NavResearch:      "Araştırma",
+		NavLabs:          "Laboratuvarlar",
+		NavCurriculum:    "Müfredat",
+		NavLogin:         "Giriş",
+		NavLogout:        "Çıkış",
+		HeroKicker:       "CENG · DONANIMDAN BULUTA MÜHENDİSLİK",
+		HeroTitle:        "Bilgisayar Mühendisliği Öğrenci Vitrin Platformu",
+		HeroSubtitle:     "Gömülü sistemler, yazılım kalitesi, dağıtık mimariler ve yapay zeka odağında modern mühendislik pratiğini sergileyen durumsuz Go web uygulaması.",
+		HeroPrimaryCTA:   "Kontrol Panelini Aç",
+		HeroSecondaryCTA: "AI Sohbeti Dene",
+		ConsoleTitle:     "ceng-pcb-telemetry // canlı durum akışı",
+		ConsoleBadge:     "CANLI SİMÜLASYON",
+		ConsoleLines: []string{
+			"[00:01] SYS  boot okan-ceng/pcb-showcase go1.26 stateless=true",
+			"[00:02] NET  http listener bound on :8080 (read-header-timeout=5s)",
+			"[00:03] SEC  headers active: CSP=self X-Frame-Options=DENY",
+			"[00:04] I18N locale catalog ready default=tr fallback=en",
+			"[00:05] PROBE GET /healthz -> 200 OK · GET /readyz -> 200 OK",
+			"[00:06] PCB  bus-0 clock=120MHz temp=38.4C crc=PASS",
+			"[00:07] LAB  ceng413 quality-gate vet=PASS race-tests=PASS",
+			"[00:08] SYNC standby — sıfır CDN, yerel Red Hat fontları yüklü",
+		},
+		IntroHeading:   "Bölüm Hakkında",
+		IntroLead:      "Okan Üniversitesi Bilgisayar Mühendisliği; sağlam teorik temeli uygulamalı sistem tasarımı ve endüstri standartlarıyla birleştirir.",
+		IntroParagraph: "Bu gayriresmi öğrenci vitrin uygulaması; yüksek kaliteli yazılım mühendisliği, temiz katmanlı Go mimarisi, güvenli konteyner paketleme ve bulut-yerli gözlemlenebilirlik ilkelerini örneklemek amacıyla geliştirilmiştir.",
+		Pillars: []Pillar{
+			{
+				Code:  "01 // SİSTEM",
+				Title: "Donanım & Gömülü Sistemler",
+				Body:  "Sayısal tasarım, mikroişlemci mimarileri ve gerçek zamanlı yazılım-donanım entegrasyonu.",
+			},
+			{
+				Code:  "02 // YAZILIM",
+				Title: "Yazılım Kalitesi & DevSecOps",
+				Body:  "Durumsuz servisler, otomatik testler, güvenli kapsayıcılar ve sürekli doğrulama hatları.",
+			},
+			{
+				Code:  "03 // ZEKA",
+				Title: "Yapay Zeka & Veri Mühendisliği",
+				Body:  "Makine öğrenmesi, büyük dil modelleri ve ölçeklenebilir veri işleme mimarileri.",
+			},
+		},
+		ChatTitle:         "Bölüm AI Sohbet Asistanı",
+		ChatSubtitle:      "VK_LLM_* ortam değişkenleri tanımlandığında bölüm ve teknik sorular için yapay zeka yanıtları üretir.",
+		ChatNotConfigured: "AI not configured",
+		ChatPromptLabel:   "Mesajınız",
+		ChatPromptHint:    "Örnek: Bilgisayar mühendisliği yazılım kalitesi ilkeleri nelerdir?",
+		ChatSubmit:        "Gönder",
+		ChatReplyHeading:  "Asistan Yanıtı",
+		ChatValidationErr: "Lütfen boş olmayan bir mesaj girin.",
+		ChatServiceErr:    "AI servisine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.",
+		MailTitle:         "İletişim Formu",
+		MailSubtitle:      "VK_MAIL_* ortam değişkenleri yapılandırıldığında mesajınızı bölüm iletişim adresine iletir.",
+		MailDisabled:      "İletişim formu şu anda devre dışı (VK_MAIL_* yapılandırılmamış).",
+		MailNameLabel:     "Ad Soyad",
+		MailEmailLabel:    "E-posta Adresi",
+		MailSubjectLabel:  "Konu",
+		MailMessageLabel:  "Mesaj",
+		MailSubmit:        "Mesaj Gönder",
+		MailSentSuccess:   "Mesajınız başarıyla iletildi.",
+		MailValidationErr: "Lütfen tüm alanları geçerli bilgilerle doldurun.",
+		MailServiceErr:    "Mesaj şu anda gönderilemedi. Lütfen daha sonra tekrar deneyin.",
+		AppTitle:          "Bağlı Bileşenler Kontrol Paneli",
+		AppSubtitle:       "VibeHub ortam değişkeni varlığına göre algılanan platform bileşenleri.",
+		AppSecurityNote:   "Güvenlik kuralı: Bu panel yalnızca ortam değişkenlerinin tanımlı olup olmadığını gösterir; gizli anahtar veya bağlantı değerleri asla görüntülenmez.",
+		AppColComponent:   "Bileşen",
+		AppColEnvVar:      "Ortam Değişkeni",
+		AppColStatus:      "Durum",
+		StatusConfigured:  "Yapılandırıldı",
+		StatusNotSet:      "Yapılandırılmadı",
+		ComponentLabels: map[string]string{
+			"database": "Veritabanı",
+			"redis":    "Redis Önbellek",
+			"rustfs":   "RustFS Nesne Depolama",
+			"llm":      "AI / LLM Servisi",
+			"mail":     "E-posta / SMTP Servisi",
+			"auth":     "SSO Kimlik Doğrulama",
+		},
+		FooterDisclaimer: DisclaimerText,
+		FooterNoteTR:     "Gayriresmi öğrenci demosu. Okan Üniversitesi ile resmi bir bağı yoktur.",
+		SwitchToCode:     "en",
+		SwitchToLabel:    "EN",
+	}
+}
+
+func englishBundle() Bundle {
+	return Bundle{
+		LangCode:         "en",
+		SiteTitle:        "Okan University Computer Engineering — Student Showcase",
+		UniversityName:   "OKAN UNIVERSITY",
+		DepartmentName:   "Computer Engineering Department",
+		FacultyStrip:     "FACULTY OF ENGINEERING AND NATURAL SCIENCES · COMPUTER ENGINEERING · FACULTY PCB SHOWCASE",
+		NavHome:          "Home",
+		NavChat:          "AI Chat",
+		NavMail:          "Contact",
+		NavApp:           "Control Panel",
+		NavResearch:      "Research",
+		NavLabs:          "Labs",
+		NavCurriculum:    "Curriculum",
+		NavLogin:         "Login",
+		NavLogout:        "Logout",
+		HeroKicker:       "CENG · ENGINEERING FROM SILICON TO CLOUD",
+		HeroTitle:        "Computer Engineering Student Showcase",
+		HeroSubtitle:     "A stateless Go standard-library web application demonstrating software quality, clean architecture, and cloud-native engineering practices.",
+		HeroPrimaryCTA:   "Open Control Panel",
+		HeroSecondaryCTA: "Try AI Chat",
+		ConsoleTitle:     "ceng-pcb-telemetry // live status feed",
+		ConsoleBadge:     "SIMULATED LIVE",
+		ConsoleLines: []string{
+			"[00:01] SYS  boot okan-ceng/pcb-showcase go1.26 stateless=true",
+			"[00:02] NET  http listener bound on :8080 (read-header-timeout=5s)",
+			"[00:03] SEC  headers active: CSP=self X-Frame-Options=DENY",
+			"[00:04] I18N locale catalog ready default=tr active=en",
+			"[00:05] PROBE GET /healthz -> 200 OK · GET /readyz -> 200 OK",
+			"[00:06] PCB  bus-0 clock=120MHz temp=38.4C crc=PASS",
+			"[00:07] LAB  ceng413 quality-gate vet=PASS race-tests=PASS",
+			"[00:08] SYNC standby — zero CDN, self-hosted Red Hat fonts loaded",
+		},
+		IntroHeading:   "About the Department",
+		IntroLead:      "Okan University Computer Engineering combines foundational computer science with practical systems engineering and industry quality standards.",
+		IntroParagraph: "This unofficial student demo showcases clean layered Go design, hardened non-root container packaging, strict zero-secret handling, and resilient cloud-native conventions.",
+		Pillars: []Pillar{
+			{
+				Code:  "01 // SYSTEMS",
+				Title: "Hardware & Embedded Systems",
+				Body:  "Digital logic, computer architecture, PCB-level telemetry, and hardware-software co-design.",
+			},
+			{
+				Code:  "02 // SOFTWARE",
+				Title: "Software Quality & DevSecOps",
+				Body:  "Stateless Go services, automated tests, hardened containers, and repeatable CI quality gates.",
+			},
+			{
+				Code:  "03 // INTELLIGENCE",
+				Title: "AI & Data Engineering",
+				Body:  "Machine learning, language-model integration, and observable distributed data pipelines.",
+			},
+		},
+		ChatTitle:         "Department AI Chat",
+		ChatSubtitle:      "Connects to the configured VK_LLM_* endpoint to answer technical and department questions.",
+		ChatNotConfigured: "AI not configured",
+		ChatPromptLabel:   "Your message",
+		ChatPromptHint:    "Example: What makes a Go web service stateless and cloud-native?",
+		ChatSubmit:        "Send",
+		ChatReplyHeading:  "Assistant Reply",
+		ChatValidationErr: "Please enter a non-empty message.",
+		ChatServiceErr:    "The AI service is currently unavailable. Please try again later.",
+		MailTitle:         "Contact Form",
+		MailSubtitle:      "Dispatches messages via the configured VK_MAIL_* backend when enabled.",
+		MailDisabled:      "Contact form is currently disabled (VK_MAIL_* not configured).",
+		MailNameLabel:     "Full Name",
+		MailEmailLabel:    "Email Address",
+		MailSubjectLabel:  "Subject",
+		MailMessageLabel:  "Message",
+		MailSubmit:        "Send Message",
+		MailSentSuccess:   "Your message has been sent.",
+		MailValidationErr: "Please complete all fields with valid information.",
+		MailServiceErr:    "Unable to send message right now. Please try again later.",
+		AppTitle:          "Linked Components Control Panel",
+		AppSubtitle:       "Platform components detected solely by VibeHub environment variable presence.",
+		AppSecurityNote:   "Security rule: This panel reports presence only. Secret values, credentials, and tokens are never displayed.",
+		AppColComponent:   "Component",
+		AppColEnvVar:      "Environment Variable",
+		AppColStatus:      "Status",
+		StatusConfigured:  "Configured",
+		StatusNotSet:      "Not configured",
+		ComponentLabels: map[string]string{
+			"database": "Database",
+			"redis":    "Redis Cache",
+			"rustfs":   "RustFS Object Storage",
+			"llm":      "AI / LLM Backend",
+			"mail":     "Mail / SMTP Backend",
+			"auth":     "SSO Authentication",
+		},
+		FooterDisclaimer: DisclaimerText,
+		FooterNoteTR:     "",
+		SwitchToCode:     "tr",
+		SwitchToLabel:    "TR",
+	}
+}

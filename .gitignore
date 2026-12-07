@@ -1,0 +1,14 @@
+# Environment and secret files
+.env*
+.local.env
+
+# Compiled binaries and build artifacts
+/bin/
+/server
+*.exe
+*.out
+coverage.out
+
+# Editor and OS metadata
+.DS_Store
+*.swp

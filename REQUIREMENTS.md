@@ -1,0 +1,112 @@
+# Software Requirements Specification (SRS)
+## Okan University Computer Engineering Department — "Faculty PCB Showcase"
+
+**Technology Stack:** Go `1.26` web application (standard library first)  
+**Target Platform:** VibeHub  
+**Source Specification:** `teacher-docs/okan-uni-ceng413-main/Term Project/sample-prompt.md`
+
+---
+
+## 1. Project Overview
+
+Build an unofficial student showcase web application for the **Okan University Computer Engineering Department** (*Okan Üniversitesi Bilgisayar Mühendisliği*) in Go, packaged as a stateless container for **VibeHub**.
+
+### Mandatory Footer Disclaimer
+Every rendered HTML page MUST include the footer note:
+> `"Unofficial student demo. Not affiliated with Okan University."`
+
+---
+
+## 2. Look, Feel & Frontend Requirements ("Faculty PCB Showcase")
+
+| ID | Requirement | Acceptance Criteria |
+|---|---|---|
+| **UI-01** | **Bilingual Support (TR Default, EN Optional)** | Site renders in **Turkish (`tr`)** by default. Users can switch between `tr` and **English (`en`)** via a query parameter (`?lang=en` / `?lang=tr`) or cookie. Query parameter selection persists in a cookie for subsequent requests; invalid values fall back to `tr`. |
+| **UI-02** | **Navy & Crimson Palette** | Visual design uses a navy and crimson palette with readable contrast across all surfaces. The official university logo MAY be used if sourced cleanly and self-hosted; otherwise use original assets. |
+| **UI-03** | **Navy Header & Responsive Breakpoint** | Header uses a navy background. Secondary navigation links MUST be hidden at viewport width `<= 1200px` (`@media (max-width: 1200px)`) so the header does not clip. |
+| **UI-04** | **Original SVG Circular Seal** | Header displays an original SVG circular seal containing **three columns inside a circle**. |
+| **UI-05** | **Black Faculty Strip** | A full-width black faculty strip sits directly beneath the navy header displaying the faculty/department banner. |
+| **UI-06** | **PCB-Style Hero Visual** | Landing page hero displays an original circuit-board (PCB) style image (original SVG or self-hosted raster image). |
+| **UI-07** | **Fake Live Console Panel** | Landing page displays a simulated live console panel with scrolling status lines. |
+| **UI-08** | **Self-Hosted Fonts & Zero CDNs** | Self-host **Red Hat Display** and **Red Hat Text** font files from local static assets via `@font-face`. External CDNs are strictly forbidden across all HTML, CSS, and JS assets. |
+| **UI-09** | **Footer Disclaimer** | Every page renders `"Unofficial student demo. Not affiliated with Okan University."` in the footer. |
+
+---
+
+## 3. Functional Page & Route Requirements
+
+All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `POST /chat`) and return `405 Method Not Allowed` for unsupported methods.
+
+### `FR-01` — Landing Page (`GET /`)
+- Renders the Faculty PCB Showcase layout: navy header with circular 3-column SVG seal, black faculty strip, PCB hero section, fake live console panel with scrolling status lines, a short introduction to the Okan University Computer Engineering Department (localized in `tr` / `en`), and the disclaimer footer.
+
+### `FR-02` — AI Chat (`GET /chat`, `POST /chat`)
+- Integrates with an LLM backend when `VK_LLM_*` environment variables are configured.
+- **Configured:** Validates non-empty bounded prompt input, forwards the request using `VK_LLM_*` with a bounded `context.Context` timeout, and renders the escaped response safely.
+- **Unconfigured:** When required `VK_LLM_*` variables are missing, the page MUST NOT crash; it renders cleanly with `"AI not configured"` and disables or guards chat submission.
+
+### `FR-03` — Contact Form (`GET /mail`, `POST /mail`)
+- Provides a contact form backed by `VK_MAIL_*` environment variables.
+- **Configured:** Validates sender name, email address, subject, and message body with bounded lengths, dispatches via `VK_MAIL_*` with a request timeout, and returns clear status feedback without leaking internal errors.
+- **Unconfigured:** When required `VK_MAIL_*` variables are missing, the page MUST NOT crash; it renders the contact form as disabled.
+
+### `FR-04` — Linked Components Control Panel (`GET /app`)
+- Lists linked platform components detected solely by environment variable **presence** (non-empty value):
+  - `DATABASE_URL`
+  - `REDIS_URL`
+  - `RUSTFS_*`
+  - *(Optional integration presence such as `VK_LLM_*`, `VK_MAIL_*`, `VK_AUTH_*` MAY also be shown as configured / not configured.)*
+- **Zero Secret Disclosure:** Display only presence status (`Configured` / `Not configured`). NEVER render, partially mask, echo, or log secret values, URLs with credentials, or tokens.
+
+### `FR-05` — Optional SSO Authentication (`GET /login`, `GET /logout`, `POST /logout`)
+- **Enabled:** Active **only** when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set. `/login` initiates the SSO redirect flow (validating local return paths against open redirects); `/logout` clears the session cookie and redirects to a safe local path.
+- **Disabled (First Deploy):** When either `VK_AUTH_URL` or `VK_AUTH_PATH` is unset, skip auth middleware entirely so initial deployment works without blocking access.
+
+### `FR-06` — Health & Readiness Probes (`GET /healthz`, `GET /readyz`)
+- Both endpoints MUST return HTTP `200 OK`.
+- Both endpoints MUST be registered on the root mux **before** any authentication middleware so platform liveness and readiness probes always succeed regardless of SSO configuration.
+
+---
+
+## 4. Non-Functional, Security & Platform Requirements
+
+### 4.1 Runtime, Concurrency & Observability
+- **Go Target Version:** `go.mod` MUST target **`go 1.26`** to match the `golang:1.26-alpine` container builder. Do not use APIs newer than Go 1.26.
+- **Port:** Listen on `PORT` environment variable (default `8080`).
+- **12-Factor Configuration:** All configuration comes from environment variables. No secrets in source code, templates, tests, or `Dockerfile`.
+- **Stateless Execution:** Keep zero mutable state on container-local disk. Embed templates and static assets via `//go:embed` so the runtime image contains only the compiled binary.
+- **Graceful Shutdown:** Handle `SIGTERM` (and `SIGINT`) via `signal.NotifyContext` and shut down `http.Server` cleanly within a **20-second timeout**.
+- **Server & Client Timeouts:** Configure explicit `http.Server` timeouts (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`) and bounded request contexts on all outbound LLM/mail/SSO calls.
+- **Structured Logging:** Emit structured JSON logs to `stdout` using `log/slog` (`InfoContext` / `ErrorContext`), capturing method, route pattern, status, and duration without logging PII, tokens, or secret values.
+
+### 4.2 Security Boundaries (STRIDE)
+- **Trust Boundaries:** Untrusted inputs enter via HTTP query parameters (`?lang`), cookies, `POST /chat` and `POST /mail` form bodies, and `/login` redirect targets. Outbound integration URLs (`VK_LLM_*`, `VK_AUTH_URL`, `VK_MAIL_*`) MUST originate solely from trusted environment variables (prevent SSRF).
+- **XSS & Content Security:** Render all HTML via `html/template` auto-escaping. Set security headers including `Content-Security-Policy: default-src 'self'` (also enforcing zero-CDN compliance), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
+- **Input & Resource Limits:** Wrap `POST` request bodies with `http.MaxBytesReader`, bound outbound response reads with `io.LimitReader`, and validate redirect paths as relative local paths only.
+- **Cookies & Crypto:** Set `HttpOnly` and `SameSite=Lax` (plus `Secure` over HTTPS) on auth/session cookies; use `crypto/rand` for any tokens/nonces and `crypto/subtle.ConstantTimeCompare` for secret comparisons.
+- **Error Privacy:** Return generic, localized user-facing error messages; log technical details server-side once.
+
+### 4.3 Repository Hygiene & Container Specification
+- **VibeHub Sync:** Read `AGENTS.md` first and keep `PRODUCT.md`, `REQUIREMENTS.md`, and `docs/*` synchronized with code changes.
+- **Reference-Only Samples:** Use `.vibehub/samples/go-stdlib` only as reference; NEVER `COPY` from it in the `Dockerfile`.
+- **`.gitignore`:** MUST exclude `.env*`, `.local.env`, compiled binaries, and coverage files.
+- **`.dockerignore`:** MUST exclude `.git`, `.env*`, `.vibehub/samples/`, and `*.md`.
+- **Hardened Multi-Stage `Dockerfile`:**
+  1. Builder stage: `golang:1.26-alpine`
+  2. Runtime stage: pinned `alpine:3.21`
+  3. Copy `go.mod` and `go.sum` (and run `go mod download`) **before** copying source files
+  4. Compile static binary (`CGO_ENABLED=0`)
+  5. Run as non-root `USER 65532`
+  6. Declare `EXPOSE 8080`
+  7. Define `HEALTHCHECK` probing `/healthz`
+
+---
+
+## 5. Verification & VibeHub Delivery Gates
+
+Before any commit, push, build, or deploy:
+1. Run `go vet ./...` and `go test -race ./...` (plus `golangci-lint run ./...` and `govulncheck ./...` when available) with zero failures.
+2. Start the server locally, verify `GET /healthz` and `GET /readyz` return HTTP `200` via `curl`, then stop the server cleanly.
+3. Ask the user for explicit approval before every commit, push, build, or deploy.
+4. Trigger VibeHub builds via VibeHub MCP tools, poll until `data.phase` is terminal, inspect build logs for all `FINDING` lines, resolve any findings, and deploy only after user approval.
+5. Never print tokens or the contents of `.local.env`.

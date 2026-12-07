@@ -1,0 +1,52 @@
+{{define "content"}}
+<section class="hero-section">
+  <div class="container hero-grid">
+    <div>
+      <span class="hero-kicker">{{.T.HeroKicker}}</span>
+      <h1 class="hero-title">{{.T.HeroTitle}}</h1>
+      <p class="hero-subtitle">{{.T.HeroSubtitle}}</p>
+      <div class="hero-actions">
+        <a class="btn-primary" href="/app">{{.T.HeroPrimaryCTA}}</a>
+        <a class="btn-outline" href="/chat">{{.T.HeroSecondaryCTA}}</a>
+      </div>
+    </div>
+    <div class="hero-visual">
+      <img src="/static/img/pcb-hero.svg" alt="Faculty PCB Circuit Board Showcase">
+    </div>
+  </div>
+</section>
+
+<section class="console-section">
+  <div class="container">
+    <div class="console-card">
+      <div class="console-bar">
+        <span>{{.T.ConsoleTitle}}</span>
+        <span class="console-badge">{{.T.ConsoleBadge}}</span>
+      </div>
+      <div id="live-console-output" class="console-output" aria-live="polite">
+        {{range .T.ConsoleLines}}
+          <div class="console-line">{{.}}</div>
+        {{end}}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="page-section">
+  <div class="container">
+    <h2>{{.T.IntroHeading}}</h2>
+    <p class="section-lead">{{.T.IntroLead}}</p>
+    <p>{{.T.IntroParagraph}}</p>
+
+    <div id="pillars" class="pillars-grid">
+      {{range .T.Pillars}}
+      <article class="card">
+        <div class="pillar-code">{{.Code}}</div>
+        <h3>{{.Title}}</h3>
+        <p>{{.Body}}</p>
+      </article>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{end}}

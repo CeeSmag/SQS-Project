@@ -1,0 +1,44 @@
+{{define "content"}}
+<section class="page-section">
+  <div class="container">
+    <h1>{{.T.ChatTitle}}</h1>
+    <p class="section-lead">{{.T.ChatSubtitle}}</p>
+
+    <div class="card">
+      {{if not .ChatConfigured}}
+        <div class="alert alert-warn" role="status">{{.T.ChatNotConfigured}}</div>
+      {{end}}
+
+      {{if .ErrorMessage}}
+        <div class="alert alert-err" role="alert">{{.ErrorMessage}}</div>
+      {{end}}
+
+      <form class="form-grid" method="POST" action="/chat">
+        <div class="field">
+          <label for="prompt">{{.T.ChatPromptLabel}}</label>
+          <textarea
+            id="prompt"
+            name="prompt"
+            rows="4"
+            maxlength="2000"
+            placeholder="{{.T.ChatPromptHint}}"
+            {{if not .ChatConfigured}}disabled{{end}}
+          >{{.Prompt}}</textarea>
+        </div>
+        <div>
+          <button class="btn-primary" type="submit" {{if not .ChatConfigured}}disabled{{end}}>
+            {{.T.ChatSubmit}}
+          </button>
+        </div>
+      </form>
+
+      {{if .Reply}}
+        <div class="reply-box">
+          <h3>{{.T.ChatReplyHeading}}</h3>
+          <div>{{.Reply}}</div>
+        </div>
+      {{end}}
+    </div>
+  </div>
+</section>
+{{end}}

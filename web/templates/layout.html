@@ -1,0 +1,77 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="{{.T.LangCode}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.PageTitle}} — {{.T.SiteTitle}}</title>
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="/">
+        <svg class="brand-seal" viewBox="0 0 64 64" role="img" aria-label="Faculty Circular Three-Column Seal">
+          <circle cx="32" cy="32" r="30" fill="#0b1e3d" stroke="#d4a853" stroke-width="2.5"></circle>
+          <circle cx="32" cy="32" r="25" fill="none" stroke="#a6192e" stroke-width="2"></circle>
+          <polygon points="15,22 32,13 49,22" fill="#f5f7fa"></polygon>
+          <rect x="15" y="22" width="34" height="3" rx="1" fill="#d4a853"></rect>
+          <rect x="19" y="26" width="5" height="19" rx="1" fill="#f5f7fa"></rect>
+          <rect x="29.5" y="26" width="5" height="19" rx="1" fill="#f5f7fa"></rect>
+          <rect x="40" y="26" width="5" height="19" rx="1" fill="#f5f7fa"></rect>
+          <rect x="15" y="45" width="34" height="3.5" rx="1" fill="#d4a853"></rect>
+          <rect x="13" y="49" width="38" height="2.5" rx="1" fill="#a6192e"></rect>
+        </svg>
+        <span class="brand-text">
+          <span class="brand-title">{{.T.UniversityName}}</span>
+          <span class="brand-sub">{{.T.DepartmentName}}</span>
+        </span>
+      </a>
+
+      <nav class="nav-group primary-nav" aria-label="Primary">
+        <a class="nav-link{{if eq .ActivePath "/"}} active{{end}}" href="/">{{.T.NavHome}}</a>
+        <a class="nav-link{{if eq .ActivePath "/chat"}} active{{end}}" href="/chat">{{.T.NavChat}}</a>
+        <a class="nav-link{{if eq .ActivePath "/mail"}} active{{end}}" href="/mail">{{.T.NavMail}}</a>
+        <a class="nav-link{{if eq .ActivePath "/app"}} active{{end}}" href="/app">{{.T.NavApp}}</a>
+      </nav>
+
+      <nav class="secondary-nav" aria-label="Secondary">
+        <a class="nav-link" href="/#about">{{.T.NavResearch}}</a>
+        <a class="nav-link" href="/#pillars">{{.T.NavLabs}}</a>
+        <a class="nav-link" href="/app">{{.T.NavCurriculum}}</a>
+      </nav>
+
+      <div class="header-actions">
+        <a class="lang-btn" href="{{.ActivePath}}?lang={{.T.SwitchToCode}}">{{.T.SwitchToLabel}}</a>
+        {{if .AuthEnabled}}
+          {{if .IsAuthenticated}}
+            <a class="auth-btn" href="/logout">{{.T.NavLogout}}</a>
+          {{else}}
+            <a class="auth-btn" href="/login">{{.T.NavLogin}}</a>
+          {{end}}
+        {{end}}
+      </div>
+    </div>
+  </header>
+
+  <div class="faculty-strip">
+    <div class="container">{{.T.FacultyStrip}}</div>
+  </div>
+
+  <main>
+    {{template "content" .}}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-disclaimer">{{.T.FooterDisclaimer}}</div>
+      {{if .T.FooterNoteTR}}
+        <div>{{.T.FooterNoteTR}}</div>
+      {{end}}
+    </div>
+  </footer>
+  {{if eq .ActivePath "/"}}
+  <script src="/static/js/console.js" defer></script>
+  {{end}}
+</body>
+</html>
+{{end}}

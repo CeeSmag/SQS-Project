@@ -1,0 +1,37 @@
+{{define "content"}}
+<section class="page-section">
+  <div class="container">
+    <h1>{{.T.AppTitle}}</h1>
+    <p class="section-lead">{{.T.AppSubtitle}}</p>
+
+    <div class="card">
+      <p>{{.T.AppSecurityNote}}</p>
+
+      <table class="status-table">
+        <thead>
+          <tr>
+            <th>{{.T.AppColComponent}}</th>
+            <th>{{.T.AppColEnvVar}}</th>
+            <th>{{.T.AppColStatus}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Components}}
+          <tr>
+            <td><strong>{{.Label}}</strong></td>
+            <td><code>{{.EnvPattern}}</code></td>
+            <td>
+              {{if .IsConfigured}}
+                <span class="status-badge configured">{{$.T.StatusConfigured}}</span>
+              {{else}}
+                <span class="status-badge not-configured">{{$.T.StatusNotSet}}</span>
+              {{end}}
+            </td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{{end}}
