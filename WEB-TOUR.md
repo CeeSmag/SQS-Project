@@ -18,7 +18,7 @@ With no `VK_LLM_*` settings the page still loads normally and shows "AI not conf
 
 ![Contact page with the form disabled](docs/web-tour/03-contact.png)
 
-Without `VK_MAIL_*` the fields are disabled (dashed outline), not hidden, so the layout you see is the real one. The server checks every field again on submit: name ≤ 120, subject ≤ 200, message ≤ 4,000 characters. If sending fails, the visitor gets a generic error. A test makes sure that an SMTP error containing a password never reaches the page.
+Without the VibeHub mail gateway (`VK_MAIL_*`) or a `CONTACT_EMAIL` inbox, the fields are disabled (dashed outline), not hidden, so the layout you see is the real one. The server checks every field again on submit: name ≤ 120, subject ≤ 200, message ≤ 4,000 characters. If sending fails, the visitor gets a generic error. Tests make sure a gateway error never reaches the page and that the gateway token and its internal address never appear in errors or logs.
 
 ## 4. Control Panel — `/app`
 

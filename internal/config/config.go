@@ -5,6 +5,7 @@ package config
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -17,15 +18,23 @@ const (
 	// DefaultPort is the fallback TCP port used when PORT is unset.
 	DefaultPort = "8080"
 
+	// MinSessionSecretBytes is the shortest SESSION_SECRET accepted for signing
+	// login session cookies (256 bits).
+	MinSessionSecretBytes = 32
+
 	defaultLLMModel = "gpt-4o-mini"
-	defaultMailPort = "587"
 	minPortNumber   = 1
 	maxPortNumber   = 65535
 )
 
-// ErrInvalidPort indicates that the configured PORT environment variable is
-// not a valid TCP port number between 1 and 65535.
-var ErrInvalidPort = errors.New("config: invalid port")
+var (
+	// ErrInvalidPort indicates that the configured PORT environment variable is
+	// not a valid TCP port number between 1 and 65535.
+	ErrInvalidPort = errors.New("config: invalid port")
+	// ErrWeakSessionSecret indicates that SESSION_SECRET is set but shorter than
+	// MinSessionSecretBytes, which would make session cookies forgeable.
+	ErrWeakSessionSecret = errors.New("config: session secret too short")
+)
 
 // Component represents the configuration presence of a linked platform
 // resource. It intentionally stores no secret values.
@@ -35,11 +44,18 @@ type Component struct {
 	IsConfigured bool
 }
 
-// LLM holds outbound chat backend settings parsed from VK_LLM_* variables.
+// LLM holds outbound chat backend settings. On VibeHub the AI gateway injects
+// VK_LLM_BASE_URL, VK_LLM_API_KEY and VK_AVAILABLE_LLM_MODELS.
 type LLM struct {
 	URL    string
 	APIKey string
-	Model  string
+	// Model is the model sent to the gateway: LLM_MODEL when it is allowed,
+	// otherwise the first allowed model, otherwise a default when the
+	// platform does not restrict models.
+	Model string
+	// AvailableModels lists the models the gateway key may call, parsed from
+	// the VK_AVAILABLE_LLM_MODELS JSON array; empty means unrestricted.
+	AvailableModels []string
 }
 
 // IsConfigured reports whether the minimum LLM configuration is present.
@@ -47,25 +63,33 @@ func (l LLM) IsConfigured() bool {
 	return l.URL != ""
 }
 
-// Mail holds outbound SMTP settings parsed from VK_MAIL_* variables.
+// Mail holds settings for the VibeHub mail gateway. The platform injects
+// VK_MAIL_API_URL and VK_MAIL_TOKEN when mail is enabled for the service; the
+// gateway picks the sender, so only the recipient inbox (CONTACT_EMAIL) is set
+// by the operator.
 type Mail struct {
-	Host string
-	Port string
-	User string
-	Pass string
-	From string
-	To   string
+	APIURL string
+	Token  string
+	To     string
 }
 
-// IsConfigured reports whether the minimum mail configuration is present.
+// IsConfigured reports whether the gateway is linked and a recipient is set.
 func (m Mail) IsConfigured() bool {
-	return m.Host != ""
+	return m.APIURL != "" && m.Token != "" && m.To != ""
 }
 
-// Auth holds optional SSO settings parsed from VK_AUTH_URL and VK_AUTH_PATH.
+// Auth holds VibeHub login proxy settings. The platform injects VK_AUTH_URL,
+// VK_AUTH_PATH and VK_APP_URL when "Require authentication" is enabled.
 type Auth struct {
 	URL  string
 	Path string
+	// AppURL is the service's public origin (VK_APP_URL), used to build the
+	// absolute return_to address the login proxy requires.
+	AppURL string
+	// SessionSecret signs session cookies (SESSION_SECRET). When empty, a
+	// random per-process key is used, so sessions end on restart and are not
+	// shared between replicas.
+	SessionSecret string
 }
 
 // IsEnabled reports whether both VK_AUTH_URL and VK_AUTH_PATH are set.
@@ -101,55 +125,38 @@ func LoadFromEnv(
 		return nil, err
 	}
 
-	llmURL := firstNonEmpty(
-		getenv("VK_LLM_URL"),
-		getenv("VK_LLM_BASE_URL"),
-		getenv("VK_LLM_ENDPOINT"),
-	)
-	llmKey := firstNonEmpty(
-		getenv("VK_LLM_API_KEY"),
-		getenv("VK_LLM_KEY"),
-	)
-	llmModel := cmp.Or(strings.TrimSpace(getenv("VK_LLM_MODEL")), defaultLLMModel)
+	sessionSecret := strings.TrimSpace(getenv("SESSION_SECRET"))
+	if sessionSecret != "" && len(sessionSecret) < MinSessionSecretBytes {
+		return nil, fmt.Errorf("%w: need at least %d bytes", ErrWeakSessionSecret, MinSessionSecretBytes)
+	}
 
-	mailHost := firstNonEmpty(
-		getenv("VK_MAIL_HOST"),
-		getenv("VK_MAIL_SMTP_HOST"),
-	)
-	mailPort := cmp.Or(
-		firstNonEmpty(getenv("VK_MAIL_PORT"), getenv("VK_MAIL_SMTP_PORT")),
-		defaultMailPort,
-	)
-	mailUser := firstNonEmpty(
-		getenv("VK_MAIL_USER"),
-		getenv("VK_MAIL_USERNAME"),
-	)
-	mailPass := firstNonEmpty(
-		getenv("VK_MAIL_PASS"),
-		getenv("VK_MAIL_PASSWORD"),
-	)
-	mailFrom := strings.TrimSpace(getenv("VK_MAIL_FROM"))
-	mailTo := cmp.Or(strings.TrimSpace(getenv("VK_MAIL_TO")), mailFrom)
-
-	authURL := strings.TrimSpace(getenv("VK_AUTH_URL"))
-	authPath := strings.TrimSpace(getenv("VK_AUTH_PATH"))
-
+	availableModels := parseModelList(getenv("VK_AVAILABLE_LLM_MODELS"))
 	llmCfg := LLM{
-		URL:    llmURL,
-		APIKey: llmKey,
-		Model:  llmModel,
+		URL: firstNonEmpty(
+			getenv("VK_LLM_BASE_URL"),
+			getenv("VK_LLM_URL"),
+			getenv("VK_LLM_ENDPOINT"),
+		),
+		APIKey: firstNonEmpty(
+			getenv("VK_LLM_API_KEY"),
+			getenv("VK_LLM_KEY"),
+		),
+		Model: chooseModel(
+			firstNonEmpty(getenv("LLM_MODEL"), getenv("VK_LLM_MODEL")),
+			availableModels,
+		),
+		AvailableModels: availableModels,
 	}
 	mailCfg := Mail{
-		Host: mailHost,
-		Port: mailPort,
-		User: mailUser,
-		Pass: mailPass,
-		From: mailFrom,
-		To:   mailTo,
+		APIURL: strings.TrimSpace(getenv("VK_MAIL_API_URL")),
+		Token:  strings.TrimSpace(getenv("VK_MAIL_TOKEN")),
+		To:     strings.TrimSpace(getenv("CONTACT_EMAIL")),
 	}
 	authCfg := Auth{
-		URL:  authURL,
-		Path: authPath,
+		URL:           strings.TrimRight(strings.TrimSpace(getenv("VK_AUTH_URL")), "/"),
+		Path:          strings.Trim(strings.TrimSpace(getenv("VK_AUTH_PATH")), "/"),
+		AppURL:        strings.TrimRight(strings.TrimSpace(getenv("VK_APP_URL")), "/"),
+		SessionSecret: sessionSecret,
 	}
 
 	components := []Component{
@@ -175,7 +182,7 @@ func LoadFromEnv(
 		},
 		{
 			Key:          "mail",
-			EnvPattern:   "VK_MAIL_*",
+			EnvPattern:   "VK_MAIL_* + CONTACT_EMAIL",
 			IsConfigured: mailCfg.IsConfigured(),
 		},
 		{
@@ -204,12 +211,15 @@ func (c *Config) Addr() string {
 	return ":" + c.port
 }
 
-// LLM returns the parsed LLM backend configuration.
+// LLM returns the parsed LLM backend configuration with its own copy of the
+// allowed model list.
 func (c *Config) LLM() LLM {
-	return c.llm
+	llm := c.llm
+	llm.AvailableModels = slices.Clone(c.llm.AvailableModels)
+	return llm
 }
 
-// Mail returns the parsed SMTP mail configuration.
+// Mail returns the parsed mail gateway configuration.
 func (c *Config) Mail() Mail {
 	return c.mail
 }
@@ -231,6 +241,39 @@ func validatePort(port string) error {
 		return fmt.Errorf("%w: %q", ErrInvalidPort, port)
 	}
 	return nil
+}
+
+// parseModelList decodes VK_AVAILABLE_LLM_MODELS. Malformed JSON is treated as
+// "no restriction" rather than a startup failure: the gateway still rejects a
+// model it does not allow, and the chat page reports that without crashing.
+func parseModelList(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return []string{}
+	}
+	var parsed []string
+	if err := json.Unmarshal([]byte(trimmed), &parsed); err != nil {
+		return []string{}
+	}
+	models := make([]string, 0, len(parsed))
+	for _, m := range parsed {
+		if name := strings.TrimSpace(m); name != "" {
+			models = append(models, name)
+		}
+	}
+	return models
+}
+
+// chooseModel honours the operator's preference only when the gateway allows
+// it, so a stale LLM_MODEL never turns every chat request into an error.
+func chooseModel(preferred string, available []string) string {
+	if len(available) == 0 {
+		return cmp.Or(preferred, defaultLLMModel)
+	}
+	if slices.Contains(available, preferred) {
+		return preferred
+	}
+	return available[0]
 }
 
 func firstNonEmpty(values ...string) string {

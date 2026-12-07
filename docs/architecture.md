@@ -7,7 +7,7 @@ cmd/server/         -> Composition root: config load, slog JSON logger, DI wirin
 internal/config/    -> Typed env-var loading & presence-only Component status (zero secret retention in UI)
 internal/i18n/      -> Turkish (default) and English catalog, query/cookie resolution
 internal/theme/     -> light/dark choice from ?theme= or the theme cookie (unset = follow the OS)
-internal/service/   -> Outbound integrations: ChatService (VK_LLM_*), MailService (VK_MAIL_*), AuthService (VK_AUTH_*)
+internal/service/   -> VibeHub integrations: ChatService (AI gateway, VK_LLM_*), MailService (mail gateway, VK_MAIL_*), AuthService (login proxy, VK_AUTH_*)
 internal/handler/   -> Thin HTTP handlers consuming small interfaces (ChatClient, MailSender, AuthProvider)
 internal/server/    -> Go 1.22+ ServeMux routing, security headers, logging, panic recovery, optional SSO middleware
 web/                -> Embedded html/template views and self-hosted fonts/CSS/JS/SVGs (//go:embed)
@@ -25,9 +25,16 @@ Incoming HTTP Request
                           ├── GET /readyz          ──▶ 200 OK (bypasses auth)
                           ├── GET /static/*        ──▶ embedded self-hosted assets
                           ├── GET /login, /logout  ──▶ SSO flow routes
-                          └── /                    ──▶ optional authMiddleware (only if VK_AUTH_URL & VK_AUTH_PATH set)
+                          ├── GET /auth/callback   ──▶ one-time code → signed session cookie
+                          └── /                    ──▶ optional authMiddleware (only if VK_AUTH_URL & VK_AUTH_PATH set;
+                                                        page loads → /login, other requests → 401)
                                                         └── appMux (/, /chat, /mail, /app)
 ```
+
+## Login Sessions
+
+- The VibeHub edge does not authenticate requests for the app, so the app owns the session. After the login proxy returns `?code=`, `AuthService.CompleteLogin` posts it to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/token` and stores only `user_key` and an expiry in a cookie signed with HMAC-SHA256.
+- Signed cookies need no shared store: every replica with the same `SESSION_SECRET` verifies them, which keeps the service stateless. No request header is ever treated as proof of identity.
 
 ## Stateless Container Design
 

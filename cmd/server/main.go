@@ -50,8 +50,15 @@ func run(
 	}
 
 	chatSvc := service.NewChatService(cfg.LLM(), nil)
-	mailSvc := service.NewMailService(cfg.Mail())
-	authSvc := service.NewAuthService(cfg.Auth())
+	mailSvc := service.NewMailService(cfg.Mail(), nil)
+	authSvc := service.NewAuthService(cfg.Auth(), nil)
+	if authSvc.IsEnabled() && authSvc.UsesEphemeralKey() {
+		logger.WarnContext(
+			ctx,
+			"session secret unset",
+			"effect", "login sessions end on restart and are not shared between replicas",
+		)
+	}
 
 	h, err := handler.New(handler.Deps{
 		Assets:     web.Assets,

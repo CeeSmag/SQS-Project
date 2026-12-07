@@ -44,14 +44,14 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 - Renders the Faculty PCB Showcase layout: navy header with the official university emblem, black faculty strip, PCB hero section, fake live console panel with scrolling status lines, a short introduction to the Istanbul Okan University Computer Engineering Department (localized in `tr` / `en`), and the disclaimer footer with the official university logo.
 
 ### `FR-02` — AI Chat (`GET /chat`, `POST /chat`)
-- Integrates with an LLM backend when `VK_LLM_*` environment variables are configured.
+- Integrates with the VibeHub AI gateway when `VK_LLM_BASE_URL` / `VK_LLM_API_KEY` are injected. The request goes to `<base>/v1/chat/completions`, and the model MUST come from `VK_AVAILABLE_LLM_MODELS` when that list is set (`LLM_MODEL` is honoured only if allowed).
 - **Configured:** Validates non-empty bounded prompt input, forwards the request using `VK_LLM_*` with a bounded `context.Context` timeout, and renders the escaped response safely.
 - **Unconfigured:** When required `VK_LLM_*` variables are missing, the page MUST NOT crash; it renders cleanly with `"AI not configured"` and disables or guards chat submission.
 
 ### `FR-03` — Contact Form (`GET /mail`, `POST /mail`)
-- Provides a contact form backed by `VK_MAIL_*` environment variables.
-- **Configured:** Validates sender name, email address, subject, and message body with bounded lengths, dispatches via `VK_MAIL_*` with a request timeout, and returns clear status feedback without leaking internal errors.
-- **Unconfigured:** When required `VK_MAIL_*` variables are missing, the page MUST NOT crash; it renders the contact form as disabled.
+- Provides a contact form sent through the VibeHub mail gateway (`POST $VK_MAIL_API_URL` with `Authorization: Bearer $VK_MAIL_TOKEN`) to the `CONTACT_EMAIL` inbox.
+- **Configured:** Validates sender name, email address, subject, and message body with bounded lengths, posts `{to, subject, text}` (no `from`; the gateway picks the sender) with a request timeout, and returns clear status feedback without leaking internal errors, the token, or the gateway address.
+- **Unconfigured:** When `VK_MAIL_API_URL`, `VK_MAIL_TOKEN` or `CONTACT_EMAIL` is missing, the page MUST NOT crash; it renders the contact form as disabled.
 
 ### `FR-04` — Linked Components Control Panel (`GET /app`)
 - Lists linked platform components detected solely by environment variable **presence** (non-empty value):
@@ -61,8 +61,14 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
   - *(Optional integration presence such as `VK_LLM_*`, `VK_MAIL_*`, `VK_AUTH_*` MAY also be shown as configured / not configured.)*
 - **Zero Secret Disclosure:** Display only presence status (`Configured` / `Not configured`). NEVER render, partially mask, echo, or log secret values, URLs with credentials, or tokens.
 
-### `FR-05` — Optional SSO Authentication (`GET /login`, `GET /logout`, `POST /logout`)
-- **Enabled:** Active **only** when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set. `/login` initiates the SSO redirect flow (validating local return paths against open redirects); `/logout` clears the session cookie and redirects to a safe local path.
+### `FR-05` — Optional SSO Authentication (`GET /login`, `GET /auth/callback`, `GET /logout`, `POST /logout`)
+- **Enabled:** Active **only** when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set, following the VibeHub login proxy protocol:
+  - `/login` redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/login?return_to=<VK_APP_URL>/auth/callback?next=<local path>`; `next` is validated as a local path (no open redirects).
+  - `/auth/callback` exchanges the one-time `?code=` at `…/token` and creates an HMAC-signed, HttpOnly, SameSite=Lax session cookie keyed on `user_key` (12-hour lifetime), then redirects to `next` without the code. A rejected code (400/410) restarts login; proxy failures answer 502.
+  - Request headers such as `X-Forwarded-User` MUST NOT be trusted; only a valid signed session counts.
+  - Unauthenticated page loads redirect to `/login`; other requests get `401`. Probes, `/static/` and the login routes stay open.
+  - `/logout` clears the session and redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/logout?return_to=<VK_APP_URL>/`.
+  - `SESSION_SECRET` (≥ 32 bytes) signs sessions so replicas share them; when unset, a random per-process key is used and a warning is logged.
 - **Disabled (First Deploy):** When either `VK_AUTH_URL` or `VK_AUTH_PATH` is unset, skip auth middleware entirely so initial deployment works without blocking access.
 
 ### `FR-06` — Health & Readiness Probes (`GET /healthz`, `GET /readyz`)

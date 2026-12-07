@@ -34,7 +34,7 @@ docker build -t faculty-pcb-showcase .
 docker run -d --name pcb -p 8080:8080 faculty-pcb-showcase
 ```
 
-Open <http://localhost:8080/> (if port 8080 is taken, use `-p 18080:8080` and that port instead). Optional features use the same variables as [Configuration](#configuration-environment-variables), passed with `-e`, e.g. `-e VK_LLM_API_KEY=...`.
+Open <http://localhost:8080/> (if port 8080 is taken, use `-p 18080:8080` and that port instead). Optional features use the same variables as [Configuration](#configuration-environment-variables), passed with `-e`, e.g. `-e CONTACT_EMAIL=...`.
 
 Checks:
 
@@ -109,14 +109,15 @@ All runtime configuration is supplied via environment variables. Never commit `.
 | Variable | Default | Purpose |
 |---|---|---|
 | `PORT` | `8080` | HTTP listen port |
-| `VK_LLM_URL` (or `VK_LLM_BASE_URL` / `VK_LLM_ENDPOINT`) | unset | Enables `/chat` OpenAI-compatible endpoint |
-| `VK_LLM_API_KEY` (or `VK_LLM_KEY`) | unset | Bearer token for LLM endpoint |
-| `VK_LLM_MODEL` | `gpt-4o-mini` | Model identifier sent to LLM endpoint |
-| `VK_MAIL_HOST` (or `VK_MAIL_SMTP_HOST`) | unset | Enables `/mail` SMTP delivery |
-| `VK_MAIL_PORT` | `587` | SMTP port |
-| `VK_MAIL_USER` / `VK_MAIL_PASS` | unset | Optional SMTP credentials |
-| `VK_MAIL_FROM` / `VK_MAIL_TO` | unset | Sender and recipient addresses |
-| `VK_AUTH_URL` + `VK_AUTH_PATH` | unset | Enables `/login`, `/logout`, and SSO middleware when both are set |
+| `VK_LLM_BASE_URL` (or `VK_LLM_URL` / `VK_LLM_ENDPOINT`) | unset | Enables `/chat`. *Injected by the VibeHub AI gateway.* `/v1/chat/completions` is added unless the URL already ends in `/v1` or `/chat/completions` |
+| `VK_LLM_API_KEY` (or `VK_LLM_KEY`) | unset | Bearer key for the AI gateway. *Injected* |
+| `VK_AVAILABLE_LLM_MODELS` | unset | JSON list of allowed models, e.g. `["claude-sonnet"]`. *Injected* |
+| `LLM_MODEL` | first allowed model, else `gpt-4o-mini` | Preferred model; ignored when it is not in the allowed list |
+| `VK_MAIL_API_URL` + `VK_MAIL_TOKEN` | unset | VibeHub mail gateway. *Injected when mail is enabled for the service* |
+| `CONTACT_EMAIL` | unset | Inbox that receives contact-form messages. `/mail` is enabled only when this and the mail gateway are set |
+| `VK_AUTH_URL` + `VK_AUTH_PATH` | unset | Turns on login for every page except probes and static files. *Injected when "Require authentication" is on* |
+| `VK_APP_URL` | request origin | Public address used to build the login `return_to`. *Injected* |
+| `SESSION_SECRET` | random per process | 32+ byte key that signs login sessions. Set it when running more than one replica, or sessions end on every restart |
 | `DATABASE_URL` | unset | Presence-only status shown on `/app` |
 | `REDIS_URL` | unset | Presence-only status shown on `/app` |
 | `RUSTFS_*` | unset | Presence-only status shown on `/app` |

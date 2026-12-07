@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -530,12 +531,12 @@ func TestHandler_Mail(t *testing.T) {
 		}
 	})
 
-	t.Run("post does not leak internal smtp errors", func(t *testing.T) {
+	t.Run("post does not leak internal gateway errors", func(t *testing.T) {
 		t.Parallel()
 
 		fake := &fakeMailSender{
 			isConfigured: true,
-			err:          errors.New("smtp auth failed for super-secret-password"),
+			err:          errors.New("mail gateway rejected token super-secret-password"),
 		}
 		h := newTestHandler(t, handler.Deps{Mail: fake})
 
@@ -657,65 +658,178 @@ func TestHandler_AppSummaryCounts(t *testing.T) {
 	}
 }
 
-func TestHandler_LoginAndLogout(t *testing.T) {
+// fakeAuth is a scripted AuthProvider for handler-level login tests.
+type fakeAuth struct {
+	isEnabled   bool
+	completeErr error
+	gotCode     string
+	isCleared   bool
+}
+
+func (f *fakeAuth) IsEnabled() bool                    { return f.isEnabled }
+func (f *fakeAuth) IsAuthenticated(*http.Request) bool { return false }
+func (f *fakeAuth) LoginURL(_ *http.Request, next string) string {
+	return "https://sso.example/login?next=" + url.QueryEscape(next)
+}
+func (f *fakeAuth) LogoutURL(*http.Request) string { return "https://sso.example/logout" }
+func (f *fakeAuth) CompleteLogin(_ context.Context, _ http.ResponseWriter, _ *http.Request, code string) error {
+	f.gotCode = code
+	return f.completeErr
+}
+func (f *fakeAuth) ClearSession(http.ResponseWriter, *http.Request) { f.isCleared = true }
+
+func TestHandler_Login(t *testing.T) {
 	t.Parallel()
 
-	t.Run("login skips auth and redirects home when sso disabled", func(t *testing.T) {
-		t.Parallel()
+	tests := []struct {
+		name         string
+		auth         handler.AuthProvider
+		target       string
+		wantStatus   int
+		wantLocation string
+	}{
+		{
+			name:         "sso disabled redirects home",
+			auth:         service.NewAuthService(config.Auth{}, nil),
+			target:       "/login?next=/app",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/",
+		},
+		{
+			name:         "sso enabled redirects to the login page with next",
+			auth:         &fakeAuth{isEnabled: true},
+			target:       "/login?next=/app",
+			wantStatus:   http.StatusFound,
+			wantLocation: "https://sso.example/login?next=%2Fapp",
+		},
+		{
+			name:         "external next is reduced to root",
+			auth:         &fakeAuth{isEnabled: true},
+			target:       "/login?next=https://evil.example",
+			wantStatus:   http.StatusFound,
+			wantLocation: "https://sso.example/login?next=%2F",
+		},
+	}
 
-		h := newTestHandler(t, handler.Deps{
-			Auth: service.NewAuthService(config.Auth{}),
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			h := newTestHandler(t, handler.Deps{Auth: tt.auth})
+			rec := httptest.NewRecorder()
+			h.Login(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.target, nil))
+
+			if rec.Code != tt.wantStatus || rec.Header().Get("Location") != tt.wantLocation {
+				t.Fatalf("got %d -> %q, want %d -> %q", rec.Code, rec.Header().Get("Location"), tt.wantStatus, tt.wantLocation)
+			}
 		})
+	}
+}
 
-		req := httptest.NewRequest(http.MethodGet, "/login", nil)
-		rec := httptest.NewRecorder()
-		h.Login(rec, req)
+func TestHandler_AuthCallback(t *testing.T) {
+	t.Parallel()
 
-		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
-			t.Fatalf("got %d -> %q, want 303 -> /", rec.Code, rec.Header().Get("Location"))
-		}
-	})
+	tests := []struct {
+		name         string
+		auth         *fakeAuth
+		target       string
+		wantStatus   int
+		wantLocation string
+		wantCode     string
+	}{
+		{
+			name:         "sso disabled redirects home",
+			auth:         &fakeAuth{isEnabled: false},
+			target:       "/auth/callback?code=abc&next=/app",
+			wantStatus:   http.StatusSeeOther,
+			wantLocation: "/",
+		},
+		{
+			name:         "valid code resumes at next without the code",
+			auth:         &fakeAuth{isEnabled: true},
+			target:       "/auth/callback?code=abc&next=/app",
+			wantStatus:   http.StatusFound,
+			wantLocation: "/app",
+			wantCode:     "abc",
+		},
+		{
+			name:         "external next is reduced to root",
+			auth:         &fakeAuth{isEnabled: true},
+			target:       "/auth/callback?code=abc&next=//evil.example",
+			wantStatus:   http.StatusFound,
+			wantLocation: "/",
+			wantCode:     "abc",
+		},
+		{
+			name:         "rejected code restarts login",
+			auth:         &fakeAuth{isEnabled: true, completeErr: fmt.Errorf("%w: status 410", service.ErrLoginRejected)},
+			target:       "/auth/callback?code=old&next=/app",
+			wantStatus:   http.StatusFound,
+			wantLocation: "/login?next=%2Fapp",
+			wantCode:     "old",
+		},
+		{
+			name:       "proxy outage answers 502",
+			auth:       &fakeAuth{isEnabled: true, completeErr: errors.New("login proxy returned status 503 internal-detail")},
+			target:     "/auth/callback?code=abc&next=/app",
+			wantStatus: http.StatusBadGateway,
+			wantCode:   "abc",
+		},
+	}
 
-	t.Run("login redirects to sso url when enabled and blocks open redirect", func(t *testing.T) {
-		t.Parallel()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-		h := newTestHandler(t, handler.Deps{
-			Auth: service.NewAuthService(config.Auth{
-				URL:  "https://sso.vibehub.local",
-				Path: "/oauth2/start",
-			}),
+			h := newTestHandler(t, handler.Deps{Auth: tt.auth})
+			rec := httptest.NewRecorder()
+			h.AuthCallback(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.target, nil))
+
+			if rec.Code != tt.wantStatus || rec.Header().Get("Location") != tt.wantLocation {
+				t.Fatalf("got %d -> %q, want %d -> %q", rec.Code, rec.Header().Get("Location"), tt.wantStatus, tt.wantLocation)
+			}
+			if tt.auth.gotCode != tt.wantCode {
+				t.Errorf("code passed to CompleteLogin = %q, want %q", tt.auth.gotCode, tt.wantCode)
+			}
+			if strings.Contains(rec.Body.String(), "internal-detail") {
+				t.Error("callback response leaks internal error details")
+			}
 		})
+	}
+}
 
-		req := httptest.NewRequest(http.MethodGet, "/login?next=https://evil.example", nil)
-		rec := httptest.NewRecorder()
-		h.Login(rec, req)
+func TestHandler_Logout(t *testing.T) {
+	t.Parallel()
 
-		want := "https://sso.vibehub.local/oauth2/start?rd=%2F"
-		if rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
-			t.Fatalf("got %d -> %q, want 302 -> %q", rec.Code, rec.Header().Get("Location"), want)
-		}
-	})
+	tests := []struct {
+		name         string
+		auth         *fakeAuth
+		wantLocation string
+		wantCleared  bool
+	}{
+		{name: "sso disabled redirects home", auth: &fakeAuth{isEnabled: false}, wantLocation: "/"},
+		{
+			name:         "sso enabled clears the session and ends the sso session",
+			auth:         &fakeAuth{isEnabled: true},
+			wantLocation: "https://sso.example/logout",
+			wantCleared:  true,
+		},
+	}
 
-	t.Run("logout clears session cookie", func(t *testing.T) {
-		t.Parallel()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-		h := newTestHandler(t, handler.Deps{
-			Auth: service.NewAuthService(config.Auth{
-				URL:  "https://sso.vibehub.local",
-				Path: "/oauth2/start",
-			}),
+			h := newTestHandler(t, handler.Deps{Auth: tt.auth})
+			rec := httptest.NewRecorder()
+			h.Logout(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/logout", nil))
+
+			if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != tt.wantLocation {
+				t.Fatalf("got %d -> %q, want 303 -> %q", rec.Code, rec.Header().Get("Location"), tt.wantLocation)
+			}
+			if tt.auth.isCleared != tt.wantCleared {
+				t.Errorf("ClearSession called = %v, want %v", tt.auth.isCleared, tt.wantCleared)
+			}
 		})
-
-		req := httptest.NewRequest(http.MethodGet, "/logout", nil)
-		rec := httptest.NewRecorder()
-		h.Logout(rec, req)
-
-		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
-			t.Fatalf("got %d -> %q, want 303 -> /", rec.Code, rec.Header().Get("Location"))
-		}
-		cookies := rec.Result().Cookies()
-		if len(cookies) == 0 || cookies[0].Name != service.SessionCookieName || cookies[0].MaxAge >= 0 {
-			t.Errorf("expected expired %s cookie, got %+v", service.SessionCookieName, cookies)
-		}
-	})
+	}
 }

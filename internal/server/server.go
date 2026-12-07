@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
 )
 
 const (
@@ -78,8 +79,10 @@ func NewHandler(opts Options) (http.Handler, error) {
 	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))
 	root.Handle("GET /static/", staticCacheMiddleware(fileServer))
 
-	// SSO entry/exit routes remain reachable without an existing session.
+	// SSO entry, callback and exit routes remain reachable without a session;
+	// the callback is where the login proxy returns the one-time ?code=.
 	root.HandleFunc("GET /login", opts.Handler.Login)
+	root.HandleFunc("GET "+service.CallbackPath, opts.Handler.AuthCallback)
 	root.HandleFunc("GET /logout", opts.Handler.Logout)
 	root.HandleFunc("POST /logout", opts.Handler.Logout)
 
@@ -104,10 +107,19 @@ func NewHandler(opts Options) (http.Handler, error) {
 	return chain, nil
 }
 
+// authMiddleware enforces the app-local session. Browser page loads are sent
+// to /login; other requests get 401 so scripts never receive a login page in
+// place of the data they asked for. Static assets and probes are registered
+// outside this middleware.
 func authMiddleware(auth handler.AuthState, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if auth.IsAuthenticated(r) {
 			next.ServeHTTP(w, r)
+			return
+		}
+
+		if !strings.Contains(r.Header.Get("Accept"), "text/html") {
+			http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 			return
 		}
 

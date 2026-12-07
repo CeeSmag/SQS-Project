@@ -2,6 +2,8 @@ package config_test
 
 import (
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
@@ -44,12 +46,13 @@ func TestLoadFromEnv(t *testing.T) {
 				"REDIS_URL":       "redis://:secret-redis@cache:6379/0",
 				"RUSTFS_ENDPOINT": "https://rustfs.internal",
 				"RUSTFS_KEY":      "super-secret-rustfs-key",
-				"VK_LLM_URL":      "https://llm.internal/v1/chat/completions",
+				"VK_LLM_BASE_URL": "https://llm.internal",
 				"VK_LLM_API_KEY":  "sk-secret-llm",
-				"VK_MAIL_HOST":    "smtp.internal",
-				"VK_MAIL_PORT":    "2525",
+				"VK_MAIL_API_URL": "http://mail-gateway.internal/send",
+				"VK_MAIL_TOKEN":   "secret-mail-token",
+				"CONTACT_EMAIL":   "ceng@example.edu",
 				"VK_AUTH_URL":     "https://sso.internal",
-				"VK_AUTH_PATH":    "/oauth2/start",
+				"VK_AUTH_PATH":    "proj-1/web",
 			},
 			wantPort: "9090",
 			wantLLM:  true,
@@ -74,6 +77,25 @@ func TestLoadFromEnv(t *testing.T) {
 			wantComponents: map[string]bool{
 				"auth": false,
 			},
+		},
+		{
+			name: "mail gateway without contact email stays disabled",
+			env: map[string]string{
+				"VK_MAIL_API_URL": "http://mail-gateway.internal/send",
+				"VK_MAIL_TOKEN":   "secret-mail-token",
+			},
+			wantPort: config.DefaultPort,
+			wantMail: false,
+			wantComponents: map[string]bool{
+				"mail": false,
+			},
+		},
+		{
+			name: "session secret shorter than 32 bytes is rejected",
+			env: map[string]string{
+				"SESSION_SECRET": "too-short",
+			},
+			wantErr: config.ErrWeakSessionSecret,
 		},
 		{
 			name: "rustfs blank value counts as not configured",
@@ -150,6 +172,104 @@ func TestLoadFromEnv(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestLoadFromEnv_LLMModel(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		env        map[string]string
+		wantModel  string
+		wantModels []string
+	}{
+		{
+			name:       "default model when the gateway does not restrict models",
+			env:        map[string]string{},
+			wantModel:  "gpt-4o-mini",
+			wantModels: []string{},
+		},
+		{
+			name:       "LLM_MODEL used when unrestricted",
+			env:        map[string]string{"LLM_MODEL": "local-llama"},
+			wantModel:  "local-llama",
+			wantModels: []string{},
+		},
+		{
+			name:       "first allowed model when no preference",
+			env:        map[string]string{"VK_AVAILABLE_LLM_MODELS": `["claude-sonnet","gpt-4o"]`},
+			wantModel:  "claude-sonnet",
+			wantModels: []string{"claude-sonnet", "gpt-4o"},
+		},
+		{
+			name: "allowed preference wins",
+			env: map[string]string{
+				"VK_AVAILABLE_LLM_MODELS": `["claude-sonnet","gpt-4o"]`,
+				"LLM_MODEL":               "gpt-4o",
+			},
+			wantModel:  "gpt-4o",
+			wantModels: []string{"claude-sonnet", "gpt-4o"},
+		},
+		{
+			name: "preference outside the allowed list is ignored",
+			env: map[string]string{
+				"VK_AVAILABLE_LLM_MODELS": `["claude-sonnet"]`,
+				"LLM_MODEL":               "gpt-4o-mini",
+			},
+			wantModel:  "claude-sonnet",
+			wantModels: []string{"claude-sonnet"},
+		},
+		{
+			name:       "malformed list means unrestricted, not a crash",
+			env:        map[string]string{"VK_AVAILABLE_LLM_MODELS": `claude-sonnet`},
+			wantModel:  "gpt-4o-mini",
+			wantModels: []string{},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg, err := config.LoadFromEnv(func(key string) string { return tt.env[key] }, nil)
+			if err != nil {
+				t.Fatalf("LoadFromEnv() unexpected error = %v", err)
+			}
+			llm := cfg.LLM()
+			if llm.Model != tt.wantModel {
+				t.Errorf("Model = %q, want %q", llm.Model, tt.wantModel)
+			}
+			if !slices.Equal(llm.AvailableModels, tt.wantModels) {
+				t.Errorf("AvailableModels = %q, want %q", llm.AvailableModels, tt.wantModels)
+			}
+		})
+	}
+}
+
+func TestLoadFromEnv_AuthNormalization(t *testing.T) {
+	t.Parallel()
+
+	secret := strings.Repeat("s", config.MinSessionSecretBytes)
+	env := map[string]string{
+		"VK_AUTH_URL":    "https://vibehub.example/",
+		"VK_AUTH_PATH":   "/proj-1/web/",
+		"VK_APP_URL":     "https://app.example/",
+		"SESSION_SECRET": secret,
+	}
+	cfg, err := config.LoadFromEnv(func(key string) string { return env[key] }, nil)
+	if err != nil {
+		t.Fatalf("LoadFromEnv() unexpected error = %v", err)
+	}
+
+	want := config.Auth{
+		URL:           "https://vibehub.example",
+		Path:          "proj-1/web",
+		AppURL:        "https://app.example",
+		SessionSecret: secret,
+	}
+	if got := cfg.Auth(); got != want {
+		t.Errorf("Auth() = %+v, want %+v", got, want)
 	}
 }
 

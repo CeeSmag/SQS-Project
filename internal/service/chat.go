@@ -1,5 +1,6 @@
-// Package service implements external integrations (AI chat, SMTP mail, and
-// optional SSO authentication) behind small, testable boundaries.
+// Package service implements the VibeHub platform integrations (AI gateway
+// chat, mail gateway, and the SSO login proxy) behind small, testable
+// boundaries.
 package service
 
 import (
@@ -23,13 +24,14 @@ const (
 )
 
 var (
-	// ErrChatNotConfigured is returned when VK_LLM_* environment variables are absent.
+	// ErrChatNotConfigured is returned when no AI gateway address is configured.
 	ErrChatNotConfigured = errors.New("service: ai not configured")
 	// ErrInvalidPrompt is returned when a user prompt is empty or exceeds bounds.
 	ErrInvalidPrompt = errors.New("service: invalid chat prompt")
 )
 
-// ChatService sends user prompts to a configured OpenAI-compatible LLM endpoint.
+// ChatService sends user prompts to an OpenAI-compatible endpoint, normally
+// the VibeHub AI gateway (VK_LLM_BASE_URL + VK_LLM_API_KEY).
 type ChatService struct {
 	cfg        config.LLM
 	httpClient *http.Client
@@ -144,10 +146,17 @@ func (c *ChatService) Ask(ctx context.Context, prompt string) (string, error) {
 	return strings.TrimSpace(parsed.Choices[0].Message.Content), nil
 }
 
+// buildLLMEndpoint accepts a full ".../chat/completions" URL, an API root
+// ending in "/v1", or a gateway root without "/v1" (the VibeHub form), and
+// returns the chat completions URL.
 func buildLLMEndpoint(base string) string {
 	trimmed := strings.TrimRight(base, "/")
-	if strings.HasSuffix(trimmed, "/chat/completions") {
+	switch {
+	case strings.HasSuffix(trimmed, "/chat/completions"):
 		return trimmed
+	case strings.HasSuffix(trimmed, "/v1"):
+		return trimmed + "/chat/completions"
+	default:
+		return trimmed + "/v1/chat/completions"
 	}
-	return trimmed + "/chat/completions"
 }

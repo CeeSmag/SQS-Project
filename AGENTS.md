@@ -99,7 +99,7 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 - **Error Inspection:** Always use `errors.Is` for sentinels and `errors.AsType[T](err)` (Go 1.26+) for typed error inspection — never `==` or bare type assertions. Use `%w` internally and `%v` at system boundaries when hiding internal chains.
 - **Panic vs Error:** Never `panic` for expected runtime, network, or input errors. Reserve `panic` strictly for impossible invariants or startup `Must*` helpers.
 - **Context Propagation:**
-  - Always propagate `r.Context()` through `handler → service → outbound HTTP/SMTP` (`http.NewRequestWithContext`).
+  - Always propagate `r.Context()` through `handler → service → outbound HTTP` (`http.NewRequestWithContext`).
   - Never store `context.Context` in a struct and never create `context.Background()` mid-request.
   - Always `defer cancel()` on every `WithTimeout` / `WithCancel`.
   - Use unexported types for context value keys (never bare `string`).
@@ -147,9 +147,9 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 - Landing page (`/`): renders department intro, fake live console, official university logo (header and footer), PCB hero asset, and exact disclaimer `"Unofficial student demo. Not affiliated with Istanbul Okan University."`.
 - Zero-CDN invariant: rendered HTML and static CSS contain zero external CDN URLs.
 - `/chat`: renders `"AI not configured"` without crashing when `VK_LLM_*` is unset; succeeds and handles upstream errors cleanly against an `httptest.Server` when configured.
-- `/mail`: renders disabled state when `VK_MAIL_*` is unset; validates inputs and invokes a fake `MailSender` when configured.
+- `/mail`: renders disabled state when `VK_MAIL_*` or `CONTACT_EMAIL` is unset; validates inputs and invokes a fake `MailSender` when configured; the mail gateway client is tested against an `httptest.Server`.
 - `/app`: reports presence accurately for `DATABASE_URL`, `REDIS_URL`, `RUSTFS_*`, and **asserts that injected dummy secret strings never appear in the response body**.
-- `/login` & `/logout`: skipped when `VK_AUTH_*` unset; active and safe against open redirects when set.
+- `/login`, `/auth/callback` & `/logout`: skipped when `VK_AUTH_*` unset; when set, follow the VibeHub login proxy protocol, are safe against open redirects, and reject forged session cookies and identity headers.
 - Graceful shutdown: server handles cancellation/SIGTERM cleanly within the 20-second budget without goroutine leaks.
 
 ### 5.3 Linting Rules (`.golangci.yml`)

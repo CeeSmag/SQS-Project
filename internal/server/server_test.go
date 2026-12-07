@@ -27,9 +27,9 @@ func buildTestRouter(t *testing.T, authCfg config.Auth) http.Handler {
 func buildTestRouterWithLogger(t *testing.T, authCfg config.Auth, logger *slog.Logger) http.Handler {
 	t.Helper()
 
-	authSvc := service.NewAuthService(authCfg)
+	authSvc := service.NewAuthService(authCfg, nil)
 	chatSvc := service.NewChatService(config.LLM{}, nil)
-	mailSvc := service.NewMailService(config.Mail{})
+	mailSvc := service.NewMailService(config.Mail{}, nil)
 
 	h, err := handler.New(handler.Deps{
 		Assets: web.Assets,
@@ -55,55 +55,138 @@ func buildTestRouterWithLogger(t *testing.T, authCfg config.Auth, logger *slog.L
 	return router
 }
 
+const testSessionSecret = "0123456789abcdef0123456789abcdef"
+
+func ssoConfig() config.Auth {
+	return config.Auth{
+		URL:           "https://sso.vibehub.local",
+		Path:          "proj-1/web",
+		AppURL:        "https://showcase.example",
+		SessionSecret: testSessionSecret,
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// signedSession logs in through a second AuthService that shares the router's
+// SESSION_SECRET (as another replica would) against a fake login proxy.
+func signedSession(t *testing.T) *http.Cookie {
+	t.Helper()
+
+	proxy := &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"user_key":"idp-1:alice"}`)),
+			Request:    r,
+		}, nil
+	})}
+	svc := service.NewAuthService(ssoConfig(), proxy)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, service.CallbackPath, nil)
+	if err := svc.CompleteLogin(t.Context(), rec, req, "abc"); err != nil {
+		t.Fatalf("CompleteLogin() unexpected error = %v", err)
+	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == service.SessionCookieName {
+			return c
+		}
+	}
+	t.Fatal("no session cookie issued")
+	return nil
+}
+
 func TestServer_ProbesBypassAuthMiddleware(t *testing.T) {
 	t.Parallel()
 
-	router := buildTestRouter(t, config.Auth{
-		URL:  "https://sso.vibehub.local",
-		Path: "/oauth2/start",
-	})
+	router := buildTestRouter(t, ssoConfig())
+	session := signedSession(t)
 
-	for _, path := range []string{"/healthz", "/readyz"} {
-		t.Run("probe "+path, func(t *testing.T) {
+	tests := []struct {
+		name         string
+		path         string
+		accept       string
+		cookie       *http.Cookie
+		header       map[string]string
+		wantStatus   int
+		wantLocation string
+	}{
+		{name: "liveness probe needs no session", path: "/healthz", wantStatus: http.StatusOK},
+		{name: "readiness probe needs no session", path: "/readyz", wantStatus: http.StatusOK},
+		{name: "static assets need no session", path: "/static/css/main.css", wantStatus: http.StatusOK},
+		{
+			name:         "page load without session goes to login",
+			path:         "/app",
+			accept:       "text/html,application/xhtml+xml",
+			wantStatus:   http.StatusFound,
+			wantLocation: "/login?next=%2Fapp",
+		},
+		{
+			name:       "non-page request without session gets 401",
+			path:       "/app",
+			accept:     "application/json",
+			wantStatus: http.StatusUnauthorized,
+		},
+		{
+			name:         "made-up session cookie is not accepted",
+			path:         "/app",
+			accept:       "text/html",
+			cookie:       &http.Cookie{Name: service.SessionCookieName, Value: "active-session"},
+			wantStatus:   http.StatusFound,
+			wantLocation: "/login?next=%2Fapp",
+		},
+		{
+			name:         "forwarded user header is not trusted",
+			path:         "/app",
+			accept:       "text/html",
+			header:       map[string]string{"X-Forwarded-User": "student@okan.edu.tr"},
+			wantStatus:   http.StatusFound,
+			wantLocation: "/login?next=%2Fapp",
+		},
+		{
+			name:         "login callback is reachable without a session",
+			path:         "/auth/callback?next=/app",
+			accept:       "text/html",
+			wantStatus:   http.StatusFound,
+			wantLocation: "/login?next=%2Fapp",
+		},
+		{
+			name:       "signed session reaches the page",
+			path:       "/app",
+			accept:     "text/html",
+			cookie:     session,
+			wantStatus: http.StatusOK,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			req := httptest.NewRequest(http.MethodGet, path, nil)
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.path, nil)
+			if tt.accept != "" {
+				req.Header.Set("Accept", tt.accept)
+			}
+			if tt.cookie != nil {
+				req.AddCookie(tt.cookie)
+			}
+			for k, v := range tt.header {
+				req.Header.Set(k, v)
+			}
 			rec := httptest.NewRecorder()
 			router.ServeHTTP(rec, req)
 
-			if rec.Code != http.StatusOK {
-				t.Fatalf("GET %s status = %d, want %d", path, rec.Code, http.StatusOK)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("GET %s status = %d, want %d", tt.path, rec.Code, tt.wantStatus)
+			}
+			if got := rec.Header().Get("Location"); got != tt.wantLocation {
+				t.Errorf("Location = %q, want %q", got, tt.wantLocation)
 			}
 		})
 	}
-
-	t.Run("protected page redirects to login when unauthenticated", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequest(http.MethodGet, "/app", nil)
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusFound {
-			t.Fatalf("GET /app status = %d, want %d", rec.Code, http.StatusFound)
-		}
-		if loc := rec.Header().Get("Location"); !strings.HasPrefix(loc, "/login?") {
-			t.Errorf("Location = %q, want prefix /login?", loc)
-		}
-	})
-
-	t.Run("protected page allows authenticated request", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequest(http.MethodGet, "/app", nil)
-		req.Header.Set("X-Forwarded-User", "student@okan.edu.tr")
-		rec := httptest.NewRecorder()
-		router.ServeHTTP(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("GET /app status = %d, want %d", rec.Code, http.StatusOK)
-		}
-	})
 }
 
 func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {

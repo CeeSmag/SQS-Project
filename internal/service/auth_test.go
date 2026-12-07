@@ -1,66 +1,411 @@
 package service_test
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
 )
 
+const (
+	testSessionSecret = "0123456789abcdef0123456789abcdef"
+	testUserKey       = "idp-1:alice"
+)
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// proxyCall records what the fake login proxy received.
+type proxyCall struct {
+	mu          sync.Mutex
+	method      string
+	path        string
+	contentType string
+	code        string
+	calls       int
+}
+
+// fakeProxy answers every token request with status and body, without network I/O.
+func fakeProxy(status int, body string, rec *proxyCall) *http.Client {
+	return &http.Client{Transport: roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if rec != nil {
+			raw, err := io.ReadAll(r.Body)
+			if err != nil {
+				return nil, err
+			}
+			form, err := url.ParseQuery(string(raw))
+			if err != nil {
+				return nil, err
+			}
+			rec.mu.Lock()
+			rec.method = r.Method
+			rec.path = r.URL.Path
+			rec.contentType = r.Header.Get("Content-Type")
+			rec.code = form.Get("code")
+			rec.calls++
+			rec.mu.Unlock()
+		}
+		return &http.Response{
+			StatusCode: status,
+			Header:     http.Header{"Content-Type": {"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(body)),
+			Request:    r,
+		}, nil
+	})}
+}
+
+func enabledAuthConfig() config.Auth {
+	return config.Auth{
+		URL:           "https://vibehub.example",
+		Path:          "proj-1/web",
+		AppURL:        "https://app.example",
+		SessionSecret: testSessionSecret,
+	}
+}
+
+// loginAs runs a successful callback exchange and returns the session cookie.
+func loginAs(t *testing.T, svc *service.AuthService) *http.Cookie {
+	t.Helper()
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, service.CallbackPath+"?code=abc", nil)
+	if err := svc.CompleteLogin(t.Context(), rec, req, "abc"); err != nil {
+		t.Fatalf("CompleteLogin() unexpected error = %v", err)
+	}
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == service.SessionCookieName {
+			return c
+		}
+	}
+	t.Fatalf("CompleteLogin() set no %s cookie", service.SessionCookieName)
+	return nil
+}
+
+func requestWithCookie(t *testing.T, c *http.Cookie) *http.Request {
+	t.Helper()
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/app", nil)
+	if c != nil {
+		req.AddCookie(c)
+	}
+	return req
+}
+
+func TestNewAuthService_EphemeralKeyWithoutSecret(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		secret        string
+		wantEphemeral bool
+	}{
+		{name: "no secret uses a random per-process key", secret: "", wantEphemeral: true},
+		{name: "configured secret is used", secret: testSessionSecret, wantEphemeral: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := enabledAuthConfig()
+			cfg.SessionSecret = tt.secret
+			if got := service.NewAuthService(cfg, nil).UsesEphemeralKey(); got != tt.wantEphemeral {
+				t.Errorf("UsesEphemeralKey() = %v, want %v", got, tt.wantEphemeral)
+			}
+		})
+	}
+}
+
 func TestAuthService_DisabledByDefault(t *testing.T) {
 	t.Parallel()
 
-	svc := service.NewAuthService(config.Auth{})
+	svc := service.NewAuthService(config.Auth{}, nil)
 	if svc.IsEnabled() {
 		t.Fatal("IsEnabled() = true, want false")
 	}
 
-	req := httptest.NewRequest(http.MethodGet, "/app", nil)
+	req := requestWithCookie(t, nil)
 	if !svc.IsAuthenticated(req) {
 		t.Error("IsAuthenticated() = false when auth is disabled, want true")
 	}
-	if got := svc.LoginURL("/app"); got != "/" {
+	if got := svc.LoginURL(req, "/app"); got != "/" {
 		t.Errorf("LoginURL() = %q, want %q", got, "/")
+	}
+	if got := svc.LogoutURL(req); got != "/" {
+		t.Errorf("LogoutURL() = %q, want %q", got, "/")
 	}
 }
 
-func TestAuthService_Enabled(t *testing.T) {
+func TestAuthService_IsAuthenticated(t *testing.T) {
 	t.Parallel()
 
-	svc := service.NewAuthService(config.Auth{
-		URL:  "https://sso.vibehub.local/",
-		Path: "oauth2/start",
+	issuer := service.NewAuthService(enabledAuthConfig(), fakeProxy(http.StatusOK, `{"user_key":"`+testUserKey+`"}`, nil))
+	valid := loginAs(t, issuer)
+
+	otherCfg := enabledAuthConfig()
+	otherCfg.SessionSecret = "ffffffffffffffffffffffffffffffff"
+	foreign := loginAs(t, service.NewAuthService(otherCfg, fakeProxy(http.StatusOK, `{"user_key":"`+testUserKey+`"}`, nil)))
+
+	payload, sig, _ := strings.Cut(valid.Value, ".")
+	tampered := &http.Cookie{Name: service.SessionCookieName, Value: payload + "x." + sig}
+
+	tests := []struct {
+		name   string
+		cookie *http.Cookie
+		header map[string]string
+		want   bool
+	}{
+		{name: "no cookie is rejected", want: false},
+		{
+			name:   "arbitrary cookie value is rejected",
+			cookie: &http.Cookie{Name: service.SessionCookieName, Value: "active-session"},
+			want:   false,
+		},
+		{
+			name:   "forwarded user header is not trusted",
+			header: map[string]string{"X-Forwarded-User": "student@okan.edu.tr", "X-Auth-Request-User": "student"},
+			want:   false,
+		},
+		{name: "tampered payload is rejected", cookie: tampered, want: false},
+		{name: "cookie signed with another secret is rejected", cookie: foreign, want: false},
+		{name: "cookie from this service is accepted", cookie: valid, want: true},
+	}
+
+	// A second instance with the same SESSION_SECRET stands in for another replica.
+	replica := service.NewAuthService(enabledAuthConfig(), nil)
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := requestWithCookie(t, tt.cookie)
+			for k, v := range tt.header {
+				req.Header.Set(k, v)
+			}
+			if got := replica.IsAuthenticated(req); got != tt.want {
+				t.Errorf("IsAuthenticated() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAuthService_SessionExpires(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		svc := service.NewAuthService(enabledAuthConfig(), fakeProxy(http.StatusOK, `{"user_key":"`+testUserKey+`"}`, nil))
+		cookie := loginAs(t, svc)
+
+		if cookie.MaxAge != int(service.SessionLifetime.Seconds()) {
+			t.Errorf("cookie MaxAge = %d, want %d", cookie.MaxAge, int(service.SessionLifetime.Seconds()))
+		}
+		if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+			t.Errorf("cookie HttpOnly=%v SameSite=%v, want true and Lax", cookie.HttpOnly, cookie.SameSite)
+		}
+		if !svc.IsAuthenticated(requestWithCookie(t, cookie)) {
+			t.Fatal("fresh session rejected")
+		}
+
+		time.Sleep(service.SessionLifetime - time.Second)
+		if !svc.IsAuthenticated(requestWithCookie(t, cookie)) {
+			t.Error("session rejected one second before expiry")
+		}
+
+		time.Sleep(time.Second)
+		if svc.IsAuthenticated(requestWithCookie(t, cookie)) {
+			t.Error("session accepted after SessionLifetime")
+		}
 	})
+}
 
-	if !svc.IsEnabled() {
-		t.Fatal("IsEnabled() = false, want true")
+func TestAuthService_LoginURL(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name         string
+		appURL       string
+		forwardProto string
+		next         string
+		wantReturnTo string
+	}{
+		{
+			name:         "uses VK_APP_URL and keeps local next path",
+			appURL:       "https://app.example",
+			next:         "/chat?lang=en",
+			wantReturnTo: "https://app.example/auth/callback?next=%2Fchat%3Flang%3Den",
+		},
+		{
+			name:         "blocks external next target",
+			appURL:       "https://app.example",
+			next:         "https://evil.example/phish",
+			wantReturnTo: "https://app.example/auth/callback?next=%2F",
+		},
+		{
+			name:         "falls back to request origin without VK_APP_URL",
+			forwardProto: "https",
+			next:         "/app",
+			wantReturnTo: "https://showcase.internal/auth/callback?next=%2Fapp",
+		},
 	}
 
-	unauthReq := httptest.NewRequest(http.MethodGet, "/app", nil)
-	if svc.IsAuthenticated(unauthReq) {
-		t.Error("IsAuthenticated() = true without credentials, want false")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg := enabledAuthConfig()
+			cfg.AppURL = tt.appURL
+			svc := service.NewAuthService(cfg, nil)
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://showcase.internal/login", nil)
+			if tt.forwardProto != "" {
+				req.Header.Set("X-Forwarded-Proto", tt.forwardProto)
+			}
+
+			got, err := url.Parse(svc.LoginURL(req, tt.next))
+			if err != nil {
+				t.Fatalf("LoginURL() is not a URL: %v", err)
+			}
+			if base := got.Scheme + "://" + got.Host + got.Path; base != "https://vibehub.example/auth/proj-1/web/login" {
+				t.Errorf("login base = %q, want %q", base, "https://vibehub.example/auth/proj-1/web/login")
+			}
+			if rt := got.Query().Get("return_to"); rt != tt.wantReturnTo {
+				t.Errorf("return_to = %q, want %q", rt, tt.wantReturnTo)
+			}
+		})
+	}
+}
+
+func TestAuthService_LogoutURL(t *testing.T) {
+	t.Parallel()
+
+	svc := service.NewAuthService(enabledAuthConfig(), nil)
+	want := "https://vibehub.example/auth/proj-1/web/logout?return_to=https%3A%2F%2Fapp.example%2F"
+	if got := svc.LogoutURL(requestWithCookie(t, nil)); got != want {
+		t.Errorf("LogoutURL() = %q, want %q", got, want)
+	}
+}
+
+func TestAuthService_CompleteLogin(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name        string
+		code        string
+		status      int
+		body        string
+		wantErr     error
+		wantAnyErr  bool
+		wantSession bool
+		wantCalls   int
+	}{
+		{
+			name:        "valid code creates a session",
+			code:        "abc",
+			status:      http.StatusOK,
+			body:        `{"user_key":"` + testUserKey + `","email":"alice@example.com"}`,
+			wantSession: true,
+			wantCalls:   1,
+		},
+		{
+			name:      "missing user_key creates no session",
+			code:      "abc",
+			status:    http.StatusOK,
+			body:      `{"email":"alice@example.com"}`,
+			wantErr:   service.ErrLoginRejected,
+			wantCalls: 1,
+		},
+		{
+			name:      "reused code is rejected",
+			code:      "abc",
+			status:    http.StatusBadRequest,
+			body:      `{"error":{"code":"CODE_ALREADY_USED"}}`,
+			wantErr:   service.ErrLoginRejected,
+			wantCalls: 1,
+		},
+		{
+			name:      "expired login is rejected",
+			code:      "abc",
+			status:    http.StatusGone,
+			body:      `{"error":{"code":"SESSION_EXPIRED"}}`,
+			wantErr:   service.ErrLoginRejected,
+			wantCalls: 1,
+		},
+		{
+			name:       "proxy outage is an error but not a rejection",
+			code:       "abc",
+			status:     http.StatusBadGateway,
+			wantAnyErr: true,
+			wantCalls:  1,
+		},
+		{
+			name:      "empty code never reaches the proxy",
+			code:      "  ",
+			status:    http.StatusOK,
+			body:      `{"user_key":"` + testUserKey + `"}`,
+			wantErr:   service.ErrLoginRejected,
+			wantCalls: 0,
+		},
 	}
 
-	headerReq := httptest.NewRequest(http.MethodGet, "/app", nil)
-	headerReq.Header.Set("X-Forwarded-User", "student@okan.edu.tr")
-	if !svc.IsAuthenticated(headerReq) {
-		t.Error("IsAuthenticated() = false with X-Forwarded-User, want true")
-	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
 
-	cookieReq := httptest.NewRequest(http.MethodGet, "/app", nil)
-	cookieReq.AddCookie(&http.Cookie{
-		Name:  service.SessionCookieName,
-		Value: "active-session",
-	})
-	if !svc.IsAuthenticated(cookieReq) {
-		t.Error("IsAuthenticated() = false with session cookie, want true")
-	}
+			calls := &proxyCall{}
+			svc := service.NewAuthService(enabledAuthConfig(), fakeProxy(tt.status, tt.body, calls))
 
-	wantURL := "https://sso.vibehub.local/oauth2/start?rd=%2Fapp"
-	if got := svc.LoginURL("/app"); got != wantURL {
-		t.Errorf("LoginURL(/app) = %q, want %q", got, wantURL)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, service.CallbackPath, nil)
+			err := svc.CompleteLogin(t.Context(), rec, req, tt.code)
+
+			switch {
+			case tt.wantErr != nil:
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("CompleteLogin() error = %v, want %v", err, tt.wantErr)
+				}
+			case tt.wantAnyErr:
+				if err == nil || errors.Is(err, service.ErrLoginRejected) {
+					t.Fatalf("CompleteLogin() error = %v, want a non-rejection error", err)
+				}
+			case err != nil:
+				t.Fatalf("CompleteLogin() unexpected error = %v", err)
+			}
+
+			hasSession := false
+			for _, c := range rec.Result().Cookies() {
+				if c.Name == service.SessionCookieName && c.Value != "" {
+					hasSession = svc.IsAuthenticated(requestWithCookie(t, c))
+				}
+			}
+			if hasSession != tt.wantSession {
+				t.Errorf("valid session created = %v, want %v", hasSession, tt.wantSession)
+			}
+
+			calls.mu.Lock()
+			defer calls.mu.Unlock()
+			if calls.calls != tt.wantCalls {
+				t.Fatalf("token endpoint calls = %d, want %d", calls.calls, tt.wantCalls)
+			}
+			if tt.wantCalls == 0 {
+				return
+			}
+			if calls.method != http.MethodPost || calls.path != "/auth/proj-1/web/token" {
+				t.Errorf("token request = %s %s, want POST /auth/proj-1/web/token", calls.method, calls.path)
+			}
+			if calls.contentType != "application/x-www-form-urlencoded" || calls.code != tt.code {
+				t.Errorf("token request content-type=%q code=%q, want form-encoded code %q", calls.contentType, calls.code, tt.code)
+			}
+		})
 	}
 }
 

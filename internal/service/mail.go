@@ -1,12 +1,14 @@
 package service
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
+	"io"
+	"net/http"
 	"net/mail"
-	"net/smtp"
 	"strings"
 	"time"
 
@@ -14,17 +16,24 @@ import (
 )
 
 const (
-	defaultMailTimeout = 10 * time.Second
-	maxNameLength      = 120
-	maxSubjectLength   = 200
-	maxBodyLength      = 4000
+	defaultMailTimeout      = 10 * time.Second
+	maxNameLength           = 120
+	maxSubjectLength        = 200
+	maxBodyLength           = 4000
+	maxMailResponseBytes    = 16 << 10
+	contactSubjectPrefix    = "[Okan CENG Showcase] "
+	contactBodySenderPrefix = "Sender: "
 )
 
 var (
-	// ErrMailNotConfigured is returned when VK_MAIL_* environment variables are absent.
+	// ErrMailNotConfigured is returned when the VibeHub mail gateway is not
+	// linked (VK_MAIL_API_URL / VK_MAIL_TOKEN) or CONTACT_EMAIL is unset.
 	ErrMailNotConfigured = errors.New("service: mail not configured")
 	// ErrInvalidMailInput is returned when contact form fields fail validation.
 	ErrInvalidMailInput = errors.New("service: invalid mail input")
+
+	errMailGatewayTimeout     = errors.New("service: mail gateway timed out")
+	errMailGatewayUnreachable = errors.New("service: mail gateway unreachable")
 )
 
 // MailMessage represents a validated contact form submission.
@@ -35,49 +44,43 @@ type MailMessage struct {
 	Body    string
 }
 
-// SMTPFunc abstracts SMTP delivery so MailService can be tested without network I/O.
-type SMTPFunc func(addr string, auth smtp.Auth, from string, to []string, msg []byte) error
+type gatewayMailRequest struct {
+	To      []string `json:"to"`
+	Subject string   `json:"subject"`
+	Text    string   `json:"text"`
+}
 
-// MailService validates and dispatches contact form messages via SMTP.
+// MailService validates contact form messages and hands them to the VibeHub
+// mail gateway. The gateway chooses the sender address, so the visitor's
+// name and email go into the message text for the department to reply to.
 type MailService struct {
-	cfg    config.Mail
-	sendFn SMTPFunc
+	cfg        config.Mail
+	httpClient *http.Client
 }
 
-// NewMailService constructs a MailService using the supplied VK_MAIL_* config.
-func NewMailService(cfg config.Mail) *MailService {
-	return &MailService{
-		cfg:    cfg,
-		sendFn: smtp.SendMail,
-	}
-}
-
-// NewMailServiceWithSender constructs a MailService with a custom SMTP sender
-// for deterministic testing.
-func NewMailServiceWithSender(cfg config.Mail, sendFn SMTPFunc) *MailService {
-	sender := sendFn
-	if sender == nil {
-		sender = smtp.SendMail
+// NewMailService constructs a MailService. A nil httpClient gets a client
+// with a bounded timeout.
+func NewMailService(cfg config.Mail, httpClient *http.Client) *MailService {
+	client := httpClient
+	if client == nil {
+		client = &http.Client{Timeout: defaultMailTimeout}
 	}
 	return &MailService{
-		cfg:    cfg,
-		sendFn: sender,
+		cfg:        cfg,
+		httpClient: client,
 	}
 }
 
-// IsConfigured reports whether VK_MAIL_* SMTP configuration is present.
+// IsConfigured reports whether the mail gateway is linked and CONTACT_EMAIL is set.
 func (m *MailService) IsConfigured() bool {
 	return m.cfg.IsConfigured()
 }
 
-// Send validates the message and transmits it over the configured SMTP server.
+// Send validates the message and queues it with the mail gateway. Errors
+// never include the gateway token or its cluster-internal address.
 func (m *MailService) Send(ctx context.Context, msg MailMessage) error {
 	if !m.cfg.IsConfigured() {
 		return ErrMailNotConfigured
-	}
-
-	if err := ctx.Err(); err != nil {
-		return fmt.Errorf("mail context cancelled: %w", err)
 	}
 
 	clean, err := validateMailMessage(msg)
@@ -85,42 +88,56 @@ func (m *MailService) Send(ctx context.Context, msg MailMessage) error {
 		return err
 	}
 
-	from := m.cfg.From
-	if from == "" {
-		from = m.cfg.User
+	body, err := json.Marshal(gatewayMailRequest{
+		To:      []string{m.cfg.To},
+		Subject: contactSubjectPrefix + clean.Subject,
+		Text:    contactBodySenderPrefix + clean.Name + " <" + clean.Email + ">\n\n" + clean.Body + "\n",
+	})
+	if err != nil {
+		return fmt.Errorf("encoding mail request: %w", err)
 	}
-	to := m.cfg.To
-	if to == "" {
-		to = from
-	}
-	if from == "" || to == "" {
-		return ErrMailNotConfigured
-	}
-
-	var auth smtp.Auth
-	if m.cfg.User != "" && m.cfg.Pass != "" {
-		auth = smtp.PlainAuth("", m.cfg.User, m.cfg.Pass, m.cfg.Host)
-	}
-
-	addr := net.JoinHostPort(m.cfg.Host, m.cfg.Port)
-	raw := formatRFC5322Message(from, to, clean)
-
-	done := make(chan error, 1)
-	go func() {
-		done <- m.sendFn(addr, auth, from, []string{to}, raw)
-	}()
 
 	callCtx, cancel := context.WithTimeout(ctx, defaultMailTimeout)
 	defer cancel()
 
-	select {
-	case err := <-done:
-		if err != nil {
-			return fmt.Errorf("sending smtp mail: %w", err)
-		}
-		return nil
-	case <-callCtx.Done():
-		return fmt.Errorf("sending smtp mail: %w", callCtx.Err())
+	req, err := http.NewRequestWithContext(callCtx, http.MethodPost, m.cfg.APIURL, bytes.NewReader(body))
+	if err != nil {
+		return fmt.Errorf("building mail request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+m.cfg.Token)
+
+	resp, err := m.httpClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("calling mail gateway: %w", describeTransportError(err))
+	}
+	defer func() {
+		_ = resp.Body.Close()
+	}()
+
+	// Drain a bounded amount so the connection can be reused; the body is
+	// not needed beyond the status code.
+	if _, err := io.Copy(io.Discard, io.LimitReader(resp.Body, maxMailResponseBytes)); err != nil {
+		return fmt.Errorf("reading mail gateway response: %w", err)
+	}
+
+	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
+		return fmt.Errorf("mail gateway returned status %d", resp.StatusCode)
+	}
+	return nil
+}
+
+// describeTransportError replaces a transport error with a fixed description:
+// both *url.Error and the dial error inside it embed the gateway address, and
+// VK_MAIL_API_URL is cluster-internal, so it must not reach logs.
+func describeTransportError(err error) error {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return errMailGatewayTimeout
+	case errors.Is(err, context.Canceled):
+		return context.Canceled
+	default:
+		return errMailGatewayUnreachable
 	}
 }
 
@@ -152,25 +169,4 @@ func validateMailMessage(msg MailMessage) (MailMessage, error) {
 
 func hasCRLF(s string) bool {
 	return strings.ContainsAny(s, "\r\n")
-}
-
-func formatRFC5322Message(from, to string, msg MailMessage) []byte {
-	var b strings.Builder
-	b.WriteString("From: ")
-	b.WriteString(from)
-	b.WriteString("\r\nTo: ")
-	b.WriteString(to)
-	b.WriteString("\r\nReply-To: ")
-	b.WriteString(msg.Email)
-	b.WriteString("\r\nSubject: [Okan CENG Showcase] ")
-	b.WriteString(msg.Subject)
-	b.WriteString("\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n")
-	b.WriteString("Sender: ")
-	b.WriteString(msg.Name)
-	b.WriteString(" <")
-	b.WriteString(msg.Email)
-	b.WriteString(">\r\n\r\n")
-	b.WriteString(msg.Body)
-	b.WriteString("\r\n")
-	return []byte(b.String())
 }

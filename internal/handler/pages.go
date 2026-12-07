@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
@@ -263,8 +264,8 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Login redirects to the configured SSO endpoint when VK_AUTH_URL and
-// VK_AUTH_PATH are set; otherwise redirects cleanly to "/".
+// Login sends the browser to the VibeHub login page when VK_AUTH_URL and
+// VK_AUTH_PATH are set; otherwise it redirects cleanly to "/".
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	if h.auth == nil || !h.auth.IsEnabled() {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -274,13 +275,48 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	next := service.SanitizeNext(r.URL.Query().Get("next"))
 	// security: the redirect host comes from operator-set VK_AUTH_URL, never the
 	// request; "next" is reduced to a local path by SanitizeNext (tested).
-	http.Redirect(w, r, h.auth.LoginURL(next), http.StatusFound) //nolint:gosec // G710: target host is server config, next is sanitized
+	http.Redirect(w, r, h.auth.LoginURL(r, next), http.StatusFound) //nolint:gosec // G710: target host is server config, next is sanitized
 }
 
-// Logout clears the local SSO session cookie and redirects to "/".
-func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
-	if h.auth != nil && h.auth.IsEnabled() {
-		h.auth.ClearSession(w, r)
+// AuthCallback completes a VibeHub login: it exchanges the one-time ?code= for
+// a signed session cookie, then redirects to the saved local path so the code
+// never stays in the address bar or history. A rejected code (reused or
+// expired) restarts the login; proxy outages answer 502 without detail.
+func (h *Handler) AuthCallback(w http.ResponseWriter, r *http.Request) {
+	if h.auth == nil || !h.auth.IsEnabled() {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+
+	query := r.URL.Query()
+	next := service.SanitizeNext(query.Get("next"))
+
+	err := h.auth.CompleteLogin(r.Context(), w, r, query.Get("code"))
+	switch {
+	case err == nil:
+		// security: next went through SanitizeNext, so it is a local path only.
+		http.Redirect(w, r, next, http.StatusFound) //nolint:gosec // G710: next is sanitized to a local path
+	case errors.Is(err, service.ErrLoginRejected):
+		h.logger.WarnContext(r.Context(), "sso login rejected", "err", err)
+		retry := url.Values{}
+		retry.Set("next", next)
+		http.Redirect(w, r, "/login?"+retry.Encode(), http.StatusFound)
+	default:
+		h.logger.ErrorContext(r.Context(), "sso code exchange failed", "err", err)
+		http.Error(w, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+	}
+}
+
+// Logout clears the app session and, when SSO is enabled, ends the VibeHub
+// SSO session too, which returns the browser to the home page.
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	if h.auth == nil || !h.auth.IsEnabled() {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+
+	h.auth.ClearSession(w, r)
+	// security: the redirect host comes from operator-set VK_AUTH_URL; return_to
+	// is the app's own origin.
+	http.Redirect(w, r, h.auth.LogoutURL(r), http.StatusSeeOther) //nolint:gosec // G710: target host is server config
 }

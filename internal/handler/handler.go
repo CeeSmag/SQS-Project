@@ -42,16 +42,24 @@ type AuthState interface {
 	IsAuthenticated(r *http.Request) bool
 }
 
-// AuthFlow builds SSO login redirects and clears local session cookies.
+// AuthFlow builds the VibeHub login and logout redirect addresses.
 type AuthFlow interface {
-	LoginURL(next string) string
+	LoginURL(r *http.Request, next string) string
+	LogoutURL(r *http.Request) string
+}
+
+// AuthSession creates the app-local session from a login callback code and
+// clears it on logout.
+type AuthSession interface {
+	CompleteLogin(ctx context.Context, w http.ResponseWriter, r *http.Request, code string) error
 	ClearSession(w http.ResponseWriter, r *http.Request)
 }
 
-// AuthProvider composes SSO state and login/logout flow operations.
+// AuthProvider composes SSO state, redirects and session operations.
 type AuthProvider interface {
 	AuthState
 	AuthFlow
+	AuthSession
 }
 
 // Compile-time assertions guaranteeing service types satisfy consumer interfaces.

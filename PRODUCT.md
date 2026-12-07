@@ -17,8 +17,8 @@ An unofficial student showcase web application for the **Istanbul Okan Universit
   - Content-hashed asset URLs (`/static/css/main.css?v=<hash>`, also on JS and images) so a deploy never pairs new HTML with a stale cached stylesheet or image.
 - **Routes:**
   - `GET /`: Landing page with PCB hero, live console panel, and department overview.
-  - `GET / POST /chat`: AI chat backed by `VK_LLM_*`; displays `"AI not configured"` without crashing when unset.
-  - `GET / POST /mail`: Contact form backed by `VK_MAIL_*`; renders as disabled when unset.
+  - `GET / POST /chat`: AI chat through the VibeHub AI gateway (`VK_LLM_*`), using a model from `VK_AVAILABLE_LLM_MODELS`; displays `"AI not configured"` without crashing when unset.
+  - `GET / POST /mail`: Contact form sent through the VibeHub mail gateway (`VK_MAIL_API_URL` + `VK_MAIL_TOKEN`) to `CONTACT_EMAIL`; renders as disabled when either is unset.
   - `GET /app`: Linked components control panel checking env var presence (`DATABASE_URL`, `REDIS_URL`, `RUSTFS_*`, `VK_*`) without displaying secret values.
-  - `GET /login`, `GET / POST /logout`: Optional SSO enabled only when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set; skipped otherwise.
+  - `GET /login`, `GET /auth/callback`, `GET / POST /logout`: Optional VibeHub SSO, enabled only when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set. The callback exchanges the one-time code for a signed 12-hour session cookie keyed on `user_key`; skipped otherwise.
   - `GET /healthz`, `GET /readyz`: Return HTTP `200 OK`, registered before auth middleware.
