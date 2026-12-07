@@ -12,3 +12,6 @@ coverage.out
 # Editor and OS metadata
 .DS_Store
 *.swp
+
+# Local Claude Code settings
+.claude/
