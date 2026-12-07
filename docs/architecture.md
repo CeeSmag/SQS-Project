@@ -39,7 +39,7 @@ Incoming HTTP Request
 
 - `ci.yml` mirrors the local gates (`go vet`, `go test -race`, golangci-lint, govulncheck) and adds a container check: it builds the `Dockerfile`, runs the image, and requires `200` from `/healthz` and `/readyz` and a non-zero UID.
 - gosec runs inside golangci-lint. Test files are excluded only for G101 (dummy secrets that prove `/app` never leaks them) and G124 (hand-built request cookies). Production suppressions are inline `//nolint:gosec` with the reason: cookie `Secure` follows the request scheme, and the SSO redirect host comes from `VK_AUTH_URL` while `next` passes `SanitizeNext`.
-- `codeql.yml` uploads CodeQL results to code scanning; `dependabot.yml` keeps modules, actions, and base images current.
+- `codeql.yml` uploads CodeQL results to code scanning; `dependabot.yml` keeps modules, actions, and base images current, but ignores minor and major `golang`/`alpine` image bumps so the pinned `1.26` and `3.21` lines only move by a deliberate change.
 
 ## Front-End Structure
 

@@ -100,7 +100,7 @@ GitHub Actions runs on every push to `main` and every pull request:
 | [`ci.yml`](./.github/workflows/ci.yml) | `go mod verify`, tidy and `gofmt` checks, `go vet`, `go test -race -shuffle=on` on Go `1.26` and latest stable (coverage in the job summary), golangci-lint `v2.15.0`, govulncheck, and a Docker build whose container must answer `/healthz` and `/readyz` as a non-root user |
 | [`codeql.yml`](./.github/workflows/codeql.yml) | CodeQL `security-extended` for Go and for the workflows themselves, also weekly; results under **Security → Code scanning** |
 
-[`dependabot.yml`](./.github/dependabot.yml) opens weekly update PRs for Go modules, the pinned actions, and the Docker base images. Actions are pinned by commit SHA.
+[`dependabot.yml`](./.github/dependabot.yml) opens weekly update PRs for Go modules, the pinned actions, and the Docker base images. Actions are pinned by commit SHA. Dependabot skips minor and major bumps of `golang` and `alpine` images, because the `1.26` and `3.21` lines are pinned on purpose.
 
 ## Configuration (Environment Variables)
 
