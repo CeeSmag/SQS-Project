@@ -424,6 +424,13 @@ func TestSanitizeNext(t *testing.T) {
 		{name: "blocks protocol-relative url", raw: "//evil.example", want: "/"},
 		{name: "blocks backslash bypass", raw: `/\evil.example`, want: "/"},
 		{name: "blocks crlf injection", raw: "/app\r\nSet-Cookie: a=b", want: "/"},
+		{name: "root stays root", raw: "/", want: "/"},
+		{name: "blocks backslash as second character", raw: `/\`, want: "/"},
+		{name: "blocks tab that browsers would strip into //", raw: "/\t/evil.example", want: "/"},
+		{name: "blocks vertical tab", raw: "/\v/evil.example", want: "/"},
+		{name: "blocks null byte", raw: "/app\x00", want: "/"},
+		{name: "keeps percent-encoded tab as a harmless local path", raw: "/%09/evil.example", want: "/%09/evil.example"},
+		{name: "keeps non-ascii local path", raw: "/sohbet?q=çay", want: "/sohbet?q=çay"},
 	}
 
 	for _, tt := range tests {

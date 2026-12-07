@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 )
@@ -321,14 +322,19 @@ func isHTTPS(r *http.Request) bool {
 	return r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
 }
 
-// SanitizeNext ensures a redirect target is a safe relative local path,
-// preventing open redirects to external origins.
+// SanitizeNext reduces a redirect target to a path on this site, returning
+// "/" for anything else. A local path starts with exactly one '/': browsers
+// treat "//host" and "/\host" as another origin. Control characters are
+// rejected too, because browsers delete tabs and newlines inside URLs, which
+// would turn "/<TAB>/evil.example" into "//evil.example".
 func SanitizeNext(raw string) string {
 	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || !strings.HasPrefix(trimmed, "/") {
-		return "/"
-	}
-	if strings.HasPrefix(trimmed, "//") || strings.ContainsAny(trimmed, "\\\r\n") {
+	isLocalPath := len(trimmed) > 0 && trimmed[0] == '/' &&
+		(len(trimmed) == 1 || (trimmed[1] != '/' && trimmed[1] != '\\'))
+	hasUnsafeChar := strings.ContainsFunc(trimmed, func(r rune) bool {
+		return r == '\\' || unicode.IsControl(r)
+	})
+	if !isLocalPath || hasUnsafeChar {
 		return "/"
 	}
 	return trimmed
