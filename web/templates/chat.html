@@ -59,11 +59,15 @@
             <h2 class="chat-empty-title">{{.T.ChatEmptyTitle}}</h2>
             <p class="chat-empty-body">{{.T.ChatEmptyBody}}</p>
             {{if .ChatConfigured}}
-              <ul class="suggestions" role="list" aria-label="{{.T.ChatSuggestLabel}}" data-suggestions hidden>
-                {{range .T.ChatSuggestions}}
-                <li><button class="suggestion" type="button" data-suggest="{{.}}">{{.}}</button></li>
-                {{end}}
-              </ul>
+              {{- /* Label and chips appear together, only once forms.js can wire the chips. */}}
+              <div class="suggestions-block" data-suggestions hidden>
+                <p id="chat-suggest-label" class="suggestions-label">{{.T.ChatSuggestLabel}}</p>
+                <ul class="suggestions" role="list" aria-labelledby="chat-suggest-label">
+                  {{range .T.ChatSuggestions}}
+                  <li><button class="suggestion" type="button" data-suggest="{{.}}">{{.}}</button></li>
+                  {{end}}
+                </ul>
+              </div>
             {{end}}
           </div>
         {{end}}

@@ -1,8 +1,8 @@
-# Faculty PCB Showcase — Okan University Computer Engineering
+# Faculty PCB Showcase — Istanbul Okan University Computer Engineering
 
-Unofficial student showcase Go web application for the **Okan University Computer Engineering Department** (*Okan Üniversitesi Bilgisayar Mühendisliği*), built with the Go `1.26` standard library for stateless deployment on **VibeHub**.
+Unofficial student showcase Go web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built with the Go `1.26` standard library for stateless deployment on **VibeHub**.
 
-> Unofficial student demo. Not affiliated with Okan University.
+> Unofficial student demo. Not affiliated with Istanbul Okan University.
 
 ## Getting Started
 
@@ -80,6 +80,7 @@ All runtime configuration is supplied via environment variables. Never commit `.
 
 ## Documentation
 
+- [WEB-TOUR.md](./WEB-TOUR.md) — Screenshot tour of every page
 - [REQUIREMENTS.md](./REQUIREMENTS.md) — Functional, UI, security, and platform requirements
 - [AGENTS.md](./AGENTS.md) — Go coding standards and AI engineering rules
 - [PRODUCT.md](./PRODUCT.md) — Product feature summary

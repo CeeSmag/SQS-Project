@@ -1,5 +1,5 @@
 // Command server runs the Faculty PCB Showcase Go web application for the
-// Okan University Computer Engineering Department.
+// Istanbul Okan University Computer Engineering Department.
 package main
 
 import (

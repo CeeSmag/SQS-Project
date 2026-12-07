@@ -91,7 +91,7 @@ func (c *ChatService) Ask(ctx context.Context, prompt string) (string, error) {
 		Messages: []chatMessage{
 			{
 				Role:    "system",
-				Content: "You are a helpful assistant for the Okan University Computer Engineering student showcase.",
+				Content: "You are a helpful assistant for the Istanbul Okan University Computer Engineering student showcase.",
 			},
 			{
 				Role:    "user",

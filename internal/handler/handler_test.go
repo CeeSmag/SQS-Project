@@ -176,13 +176,13 @@ func TestHandler_HomeAndLocalization(t *testing.T) {
 		body := rec.Body.String()
 		required := []string{
 			`lang="tr"`,
-			"OKAN ÜNİVERSİTESİ",
+			"İSTANBUL OKAN ÜNİVERSİTESİ",
 			"Bilgisayar Mühendisliği Bölümü",
 			i18n.DisclaimerText,
 			"/static/img/pcb-hero.svg",
 			`id="live-console-output"`,
-			`class="brand-seal"`,
-			`src="/static/img/seal.svg?v=`,
+			`class="okan-logo brand-logo" src="/static/img/okan-logo-tr.svg?v=`,
+			`class="okan-logo footer-logo" src="/static/img/okan-logo-tr.svg?v=`,
 			`/static/img/pcb-hero-dark.svg?v=`,
 			`class="faculty-strip"`,
 			`/static/css/main.css?v=`,
@@ -193,6 +193,14 @@ func TestHandler_HomeAndLocalization(t *testing.T) {
 			if !strings.Contains(body, fragment) {
 				t.Errorf("home HTML missing %q", fragment)
 			}
+		}
+
+		header, _, _ := strings.Cut(body, "</header>")
+		if strings.Count(header, "<img") != 1 {
+			t.Errorf("header must show only the official logo, got %d images", strings.Count(header, "<img"))
+		}
+		if strings.Contains(body, "seal.svg") {
+			t.Error("home HTML must not reference the retired seal.svg")
 		}
 
 		forbiddenCDNs := []string{
@@ -349,15 +357,24 @@ func TestHandler_Chat(t *testing.T) {
 			Chat: &fakeChatClient{isConfigured: false},
 		})
 
-		req := httptest.NewRequest(http.MethodGet, "/chat", nil)
-		rec := httptest.NewRecorder()
-		h.ChatGet(rec, req)
+		for _, target := range []string{"/chat", "/chat?lang=en"} {
+			req := httptest.NewRequest(http.MethodGet, target, nil)
+			rec := httptest.NewRecorder()
+			h.ChatGet(rec, req)
 
-		if rec.Code != http.StatusOK {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-		}
-		if !strings.Contains(rec.Body.String(), "AI not configured") {
-			t.Errorf("expected 'AI not configured' in /chat response")
+			if rec.Code != http.StatusOK {
+				t.Fatalf("GET %s status = %d, want %d", target, rec.Code, http.StatusOK)
+			}
+			body := rec.Body.String()
+			if !strings.Contains(body, "AI not configured") {
+				t.Errorf("GET %s: expected 'AI not configured'", target)
+			}
+			// No chips are rendered, so nothing may invite the visitor to pick one.
+			for _, unwanted := range []string{"data-suggest", "suggest", "Önerilen", "öneri"} {
+				if strings.Contains(body, unwanted) {
+					t.Errorf("GET %s: unconfigured chat must not mention suggestions, found %q", target, unwanted)
+				}
+			}
 		}
 	})
 
@@ -404,7 +421,7 @@ func TestHandler_Chat(t *testing.T) {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
 		}
 		body := rec.Body.String()
-		for _, want := range []string{"data-suggest=", "/static/js/forms.js?v="} {
+		for _, want := range []string{"data-suggest=", "Or pick a suggested question:", "/static/js/forms.js?v="} {
 			if !strings.Contains(body, want) {
 				t.Errorf("/chat response missing %q", want)
 			}
@@ -479,6 +496,12 @@ func TestHandler_Mail(t *testing.T) {
 		body := rec.Body.String()
 		if !strings.Contains(body, "disabled") {
 			t.Errorf("expected disabled notice in /mail response")
+		}
+		if !strings.Contains(body, `class="okan-logo aside-logo" src="/static/img/okan-logo-en.svg?v=`) {
+			t.Errorf("expected the official english logo in the /mail aside")
+		}
+		if strings.Contains(body, "seal.svg") {
+			t.Errorf("/mail must not reference the retired seal.svg")
 		}
 	})
 

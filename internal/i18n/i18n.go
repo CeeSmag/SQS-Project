@@ -16,7 +16,7 @@ const (
 
 	// DisclaimerText is the required unofficial student showcase notice shown
 	// in every page footer.
-	DisclaimerText = "Unofficial student demo. Not affiliated with Okan University."
+	DisclaimerText = "Unofficial student demo. Not affiliated with Istanbul Okan University."
 )
 
 // Lang identifies a supported interface language. Zero is LangUnknown so an
@@ -217,8 +217,8 @@ func turkishBundle() Bundle {
 		ThemeToDark:      "Koyu temaya geç",
 		ThemeToLight:     "Açık temaya geç",
 		BreadcrumbLabel:  "Sayfa konumu",
-		SiteTitle:        "Okan Üniversitesi Bilgisayar Mühendisliği — Öğrenci Vitrin Projesi",
-		UniversityName:   "OKAN ÜNİVERSİTESİ",
+		SiteTitle:        "İstanbul Okan Üniversitesi Bilgisayar Mühendisliği — Öğrenci Vitrin Projesi",
+		UniversityName:   "İSTANBUL OKAN ÜNİVERSİTESİ",
 		DepartmentName:   "Bilgisayar Mühendisliği Bölümü",
 		FacultyStrip:     "MÜHENDİSLİK VE DOĞA BİLİMLERİ FAKÜLTESİ · BİLGİSAYAR MÜHENDİSLİĞİ · FACULTY PCB SHOWCASE",
 		NavHome:          "Ana Sayfa",
@@ -256,7 +256,7 @@ func turkishBundle() Bundle {
 			"[00:08] SYNC standby — sıfır CDN, yerel Red Hat fontları yüklü",
 		},
 		IntroHeading:   "Bölüm Hakkında",
-		IntroLead:      "Okan Üniversitesi Bilgisayar Mühendisliği; sağlam teorik temeli uygulamalı sistem tasarımı ve endüstri standartlarıyla birleştirir.",
+		IntroLead:      "İstanbul Okan Üniversitesi Bilgisayar Mühendisliği; sağlam teorik temeli uygulamalı sistem tasarımı ve endüstri standartlarıyla birleştirir.",
 		IntroParagraph: "Bu gayriresmi öğrenci vitrin uygulaması; yüksek kaliteli yazılım mühendisliği, temiz katmanlı Go mimarisi, güvenli konteyner paketleme ve bulut-yerli gözlemlenebilirlik ilkelerini örneklemek amacıyla geliştirilmiştir.",
 		Pillars: []Pillar{
 			{
@@ -289,8 +289,8 @@ func turkishBundle() Bundle {
 		ChatValidationErr: "Lütfen boş olmayan bir mesaj girin.",
 		ChatServiceErr:    "AI servisine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.",
 		ChatEmptyTitle:    "Bir soruyla başlayın",
-		ChatEmptyBody:     "Bölüm, dersler veya yazılım mühendisliği hakkında sorun. Önerilerden birini de seçebilirsiniz.",
-		ChatSuggestLabel:  "Önerilen sorular",
+		ChatEmptyBody:     "Bölüm, dersler veya yazılım mühendisliği hakkında sorun.",
+		ChatSuggestLabel:  "Ya da önerilen bir soruyu seçin:",
 		ChatSuggestions: []string{
 			"Durumsuz bir Go web servisi nasıl tasarlanır?",
 			"Yazılım kalitesi için hangi testler önemlidir?",
@@ -343,7 +343,7 @@ func turkishBundle() Bundle {
 		FooterStackTitle: "Teknoloji",
 		FooterStack:      []string{"Go 1.26 standart kütüphane", "html/template + //go:embed", "VibeHub konteyner dağıtımı"},
 		FooterDisclaimer: DisclaimerText,
-		FooterNoteTR:     "Gayriresmi öğrenci demosu. Okan Üniversitesi ile resmi bir bağı yoktur.",
+		FooterNoteTR:     "Gayriresmi öğrenci demosu. İstanbul Okan Üniversitesi ile resmi bir bağı yoktur.",
 	}
 }
 
@@ -357,8 +357,8 @@ func englishBundle() Bundle {
 		ThemeToDark:      "Switch to dark mode",
 		ThemeToLight:     "Switch to light mode",
 		BreadcrumbLabel:  "Breadcrumb",
-		SiteTitle:        "Okan University Computer Engineering — Student Showcase",
-		UniversityName:   "OKAN UNIVERSITY",
+		SiteTitle:        "Istanbul Okan University Computer Engineering — Student Showcase",
+		UniversityName:   "ISTANBUL OKAN UNIVERSITY",
 		DepartmentName:   "Computer Engineering Department",
 		FacultyStrip:     "FACULTY OF ENGINEERING AND NATURAL SCIENCES · COMPUTER ENGINEERING · FACULTY PCB SHOWCASE",
 		NavHome:          "Home",
@@ -396,7 +396,7 @@ func englishBundle() Bundle {
 			"[00:08] SYNC standby — zero CDN, self-hosted Red Hat fonts loaded",
 		},
 		IntroHeading:   "About the Department",
-		IntroLead:      "Okan University Computer Engineering combines foundational computer science with practical systems engineering and industry quality standards.",
+		IntroLead:      "Istanbul Okan University Computer Engineering combines foundational computer science with practical systems engineering and industry quality standards.",
 		IntroParagraph: "This unofficial student demo showcases clean layered Go design, hardened non-root container packaging, strict zero-secret handling, and resilient cloud-native conventions.",
 		Pillars: []Pillar{
 			{
@@ -429,8 +429,8 @@ func englishBundle() Bundle {
 		ChatValidationErr: "Please enter a non-empty message.",
 		ChatServiceErr:    "The AI service is currently unavailable. Please try again later.",
 		ChatEmptyTitle:    "Start with a question",
-		ChatEmptyBody:     "Ask about the department, courses, or software engineering — or pick one of the suggestions.",
-		ChatSuggestLabel:  "Suggested questions",
+		ChatEmptyBody:     "Ask about the department, courses, or software engineering.",
+		ChatSuggestLabel:  "Or pick a suggested question:",
 		ChatSuggestions: []string{
 			"How do you design a stateless Go web service?",
 			"Which tests matter most for software quality?",

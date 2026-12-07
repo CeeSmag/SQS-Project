@@ -130,7 +130,7 @@ func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {
 		assets := []string{
 			"/static/css/main.css",
 			"/static/js/console.js",
-			"/static/img/seal.svg",
+			"/static/img/okan-logo-tr.svg",
 			"/static/img/pcb-hero.svg",
 			"/static/fonts/red-hat-display-latin-wght-normal.woff2",
 			"/static/fonts/red-hat-text-latin-wght-normal.woff2",

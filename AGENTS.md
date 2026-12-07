@@ -144,7 +144,7 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 ### 5.2 Mandatory Test Coverage for This Project
 - `/healthz` and `/readyz` return `200` both when SSO is disabled and when `VK_AUTH_URL` + `VK_AUTH_PATH` are enabled.
 - Language switching: defaults to `tr`, switches via `?lang=en`, persists via cookie, falls back to `tr` on invalid input.
-- Landing page (`/`): renders department intro, fake live console, circular 3-column SVG seal, PCB hero asset, and exact disclaimer `"Unofficial student demo. Not affiliated with Okan University."`.
+- Landing page (`/`): renders department intro, fake live console, official university logo (header and footer), PCB hero asset, and exact disclaimer `"Unofficial student demo. Not affiliated with Istanbul Okan University."`.
 - Zero-CDN invariant: rendered HTML and static CSS contain zero external CDN URLs.
 - `/chat`: renders `"AI not configured"` without crashing when `VK_LLM_*` is unset; succeeds and handles upstream errors cleanly against an `httptest.Server` when configured.
 - `/mail`: renders disabled state when `VK_MAIL_*` is unset; validates inputs and invokes a fake `MailSender` when configured.

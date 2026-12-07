@@ -488,22 +488,17 @@
     min-width: 0;
   }
 
-  .brand-logo {
-    width: 40px;
-    height: 40px;
+  /* Official university emblem (vector, same artwork as okan.edu.tr): the
+     only logo used in the header, footer, and contact aside. */
+  .okan-logo {
+    flex: none;
     border-radius: 50%;
     background: var(--white);
   }
 
-  .brand-divider {
-    width: 1px;
-    height: 28px;
-    background: var(--brand-line);
-  }
-
-  .brand-seal {
-    width: 32px;
-    height: 32px;
+  .brand-logo {
+    width: 52px;
+    height: 52px;
   }
 
   .brand-text {
@@ -516,8 +511,8 @@
   .brand-title {
     font-family: var(--font-display);
     font-weight: 800;
-    font-size: 0.98rem;
-    letter-spacing: 0.04em;
+    font-size: 0.92rem;
+    letter-spacing: 0.03em;
   }
 
   .brand-sub {
@@ -803,7 +798,6 @@
       --header-h: 62px;
     }
 
-    .brand-divider,
     .brand-sub {
       display: none;
     }
@@ -813,13 +807,8 @@
     }
 
     .brand-logo {
-      width: 36px;
-      height: 36px;
-    }
-
-    .brand-seal {
-      width: 28px;
-      height: 28px;
+      width: 44px;
+      height: 44px;
     }
 
     .header-inner,
@@ -2059,12 +2048,19 @@
     font-size: 0.94rem;
   }
 
+  .suggestions-label {
+    margin-top: 20px;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+
   .suggestions {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 8px;
-    margin-top: 20px;
+    margin-top: 10px;
   }
 
   .suggestion {
