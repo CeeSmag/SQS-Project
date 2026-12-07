@@ -32,7 +32,7 @@ Incoming HTTP Request
 ## Stateless Container Design
 
 - All HTML templates, self-hosted `Red Hat Display` & `Red Hat Text` WOFF2 fonts, CSS, JS, and original SVG artwork are compiled into the Go binary via `//go:embed`.
-- Multi-stage `Dockerfile` (`golang:1.26-alpine` → pinned `alpine:3.21`) runs as non-root `USER 65532`, exposes `8080`, and probes `/healthz`.
+- Multi-stage `Dockerfile` (`golang:1.26-alpine` → pinned `alpine:3.21`) runs as the non-root `nonroot` user and group (`USER 65532:65532`), exposes `8080`, and probes `/healthz`.
 - `SIGTERM` triggers `http.Server.Shutdown` with a 20-second deadline to drain active requests cleanly.
 
 ## Continuous Integration

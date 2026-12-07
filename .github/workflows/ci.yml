@@ -147,11 +147,14 @@ jobs:
             echo " <- ${endpoint}"
           done
 
-      - name: Check the process runs as non-root
+      - name: Check the process runs as non-root user and group
         run: |
+          docker exec app id
           uid="$(docker exec app id -u)"
-          if [ "$uid" = "0" ]; then
-            echo "::error::container runs as root"
+          gid="$(docker exec app id -g)"
+          groups="$(docker exec app id -G)"
+          if [ "$uid" = "0" ] || [ "$gid" = "0" ] || [[ " $groups " == *" 0 "* ]]; then
+            echo "::error::container runs as root user or in the root group"
             exit 1
           fi
 

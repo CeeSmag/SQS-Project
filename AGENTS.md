@@ -47,7 +47,7 @@ web/
   static/             # Self-hosted Red Hat Display/Text fonts, CSS, JS, original SVGs (//go:embed)
 .golangci.yml         # Single source of truth for linter configuration
 Makefile              # build, test, race, vet, lint, fmt, vuln targets
-Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 65532
+Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 65532:65532
 ```
 
 ### 1.2 Module, Package & Wiring Rules
@@ -170,7 +170,7 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 - **`.gitignore`:** MUST exclude `.env*` and `.local.env` (plus binaries/coverage).
 - **`.dockerignore`:** MUST exclude `.git`, `.env*`, `.vibehub/samples/`, and `*.md`.
 - **`.vibehub/samples/go-stdlib`:** Reference only — NEVER `COPY` from it in the `Dockerfile`.
-- **Dockerfile:** Multi-stage `golang:1.26-alpine` → pinned `alpine:3.21`, copy `go.mod`/`go.sum` before source, static binary (`CGO_ENABLED=0`), non-root `USER 65532`, `EXPOSE 8080`, `HEALTHCHECK` on `/healthz`.
+- **Dockerfile:** Multi-stage `golang:1.26-alpine` → pinned `alpine:3.21`, copy `go.mod`/`go.sum` before source, static binary (`CGO_ENABLED=0`), non-root `USER 65532:65532` (`nonroot` user and group), `EXPOSE 8080`, `HEALTHCHECK` on `/healthz`.
 
 ### Mandatory Pre-Action Checklist (Before Any Commit, Push, Build, or Deploy)
 1. Run static checks, race-enabled tests, and vulnerability scan:

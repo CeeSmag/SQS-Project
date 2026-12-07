@@ -99,7 +99,7 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
   2. Runtime stage: pinned `alpine:3.21`
   3. Copy `go.mod` and `go.sum` (and run `go mod download`) **before** copying source files
   4. Compile static binary (`CGO_ENABLED=0`)
-  5. Run as non-root `USER 65532`
+  5. Run as the dedicated non-root `nonroot` user and group (`USER 65532:65532`), never UID or GID `0`
   6. Declare `EXPOSE 8080`
   7. Define `HEALTHCHECK` probing `/healthz`
 

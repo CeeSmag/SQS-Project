@@ -16,13 +16,17 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server 
 
 FROM alpine:3.21
 
-RUN apk add --no-cache ca-certificates wget
+RUN apk add --no-cache ca-certificates wget \
+  && addgroup -S -g 65532 nonroot \
+  && adduser -S -D -H -u 65532 -G nonroot -s /sbin/nologin nonroot
 
 WORKDIR /app
 
+# Root owns the read-only binary; the app runs as nonroot and cannot modify it.
 COPY --from=builder /out/server /app/server
 
-USER 65532
+# Numeric UID:GID so Kubernetes runAsNonRoot can verify it without /etc/passwd.
+USER 65532:65532
 
 EXPOSE 8080
 

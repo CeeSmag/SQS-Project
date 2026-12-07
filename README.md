@@ -42,10 +42,10 @@ Checks:
 curl -i http://localhost:8080/healthz
 curl -i http://localhost:8080/readyz
 docker inspect pcb --format '{{.State.Health.Status}}'
-docker exec pcb id -u
+docker exec pcb id
 ```
 
-Expect `200` from both probes, `healthy` after a few seconds, and UID `65532` (non-root).
+Expect `200` from both probes, `healthy` after a few seconds, and `uid=65532(nonroot) gid=65532(nonroot)` (no root user or group).
 
 Stop and remove (graceful shutdown on `SIGTERM`):
 
