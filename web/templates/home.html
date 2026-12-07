@@ -24,7 +24,11 @@
 
     <div class="hero-visual">
       <picture class="pcb-frame">
+        {{- if eq .Theme "dark"}}
+        <source srcset="/static/img/pcb-hero-dark.svg?v={{.AssetVersion}}" type="image/svg+xml">
+        {{- else if not .Theme}}
         <source srcset="/static/img/pcb-hero-dark.svg?v={{.AssetVersion}}" media="(prefers-color-scheme: dark)" type="image/svg+xml">
+        {{- end}}
         <img
           src="/static/img/pcb-hero.svg?v={{.AssetVersion}}"
           alt="{{.T.HeroImageAlt}}"

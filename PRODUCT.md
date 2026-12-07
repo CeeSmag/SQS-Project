@@ -8,7 +8,7 @@ An unofficial student showcase web application for the **Okan University Compute
 
 - **Look & Feel ("Faculty PCB Showcase"):**
   - Turkish (`tr`) default language with English (`en`) switch via `?lang=en`/`?lang=tr` query param and persistent `lang` cookie.
-  - Flat navy palette (`#144B8E` anchor with steel, mist, and white in light mode; ink, panel, and void in dark mode) plus muted green, amber, and red for status. Automatic light/dark theme via `prefers-color-scheme`; the navy header stays navy in both themes. No gradients, glows, blur, or translucency.
+  - Flat navy palette (`#144B8E` anchor with steel, mist, and white in light mode; ink, panel, and void in dark mode) plus muted green, amber, and red for status. Light/dark theme follows `prefers-color-scheme` until the visitor uses the sun/moon switch next to `TR | EN`, which persists the choice in a `theme` cookie (`?theme=light` / `?theme=dark`); the navy header stays navy in both themes. No gradients, glows, blur, or translucency.
   - Sticky solid navy header: self-hosted official Okan University logo paired with the original circular three-column SVG seal, pill-style primary navigation, a `TR | EN` segmented language switch, and secondary links hidden at `<= 1200px`. At `<= 880px` the primary links move into a no-JavaScript popover menu (`popover` attribute).
   - Single-line black faculty strip, PCB hero (flat light and dark artwork) with headline figures and status chips, and a simulated live telemetry console that color-codes log tags.
   - Landing sections: department intro with three pillar cards and an "Explore the Platform" grid linking to chat, contact, and the control panel.

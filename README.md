@@ -23,6 +23,31 @@ curl -i http://localhost:8080/healthz
 curl -i http://localhost:8080/readyz
 ```
 
+### Frontend UI Test (Local)
+
+Requires Go `1.26`+. Clone, then start the server:
+
+```bash
+git clone https://github.com/CeeSmag/SQS-Project.git
+cd SQS-Project
+go run ./cmd/server
+```
+
+Open in a browser:
+
+- Home: <http://localhost:8080/> (English: <http://localhost:8080/?lang=en>)
+- AI Chat: <http://localhost:8080/chat>
+- Contact: <http://localhost:8080/mail>
+- Control Panel: <http://localhost:8080/app>
+
+To see the "Configured" states on `/app`, restart with dummy values (presence only; the values are never displayed):
+
+```bash
+DATABASE_URL=dummy REDIS_URL=dummy go run ./cmd/server
+```
+
+Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://localhost:8080/?theme=dark> / <http://localhost:8080/?theme=light>). Stop the server with `Ctrl+C`.
+
 ### Preview in the Claude desktop app
 
 `.claude/launch.json` defines a `pcb-showcase` configuration (`go run ./cmd/server` on port `8080`) so the built-in browser pane can start and preview the app.

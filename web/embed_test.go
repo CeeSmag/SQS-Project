@@ -41,6 +41,49 @@ func TestAssets_CSSColorsLiveInThemeTokens(t *testing.T) {
 	}
 }
 
+// TestAssets_DarkTokensStayInSync checks that the explicit dark theme
+// (data-theme="dark") and the system dark theme (prefers-color-scheme) declare
+// the same tokens, so a manual switch and the OS setting look identical.
+func TestAssets_DarkTokensStayInSync(t *testing.T) {
+	t.Parallel()
+
+	css, err := fs.ReadFile(web.Assets, "static/css/main.css")
+	if err != nil {
+		t.Fatalf("reading main.css: %v", err)
+	}
+	body := string(css)
+	explicit := declarationsAfter(t, body, `:root[data-theme="dark"] {`)
+	system := declarationsAfter(t, body, `:root:not([data-theme="light"]) {`)
+	if len(explicit) < 10 {
+		t.Fatalf("explicit dark block has only %d declarations", len(explicit))
+	}
+	if !slices.Equal(explicit, system) {
+		t.Errorf("dark token blocks differ:\nexplicit: %v\nsystem:   %v", explicit, system)
+	}
+}
+
+// declarationsAfter returns the trimmed declarations of the first rule that
+// opens with selector.
+func declarationsAfter(t *testing.T, css, selector string) []string {
+	t.Helper()
+
+	_, rest, found := strings.Cut(css, selector)
+	if !found {
+		t.Fatalf("main.css lacks rule %q", selector)
+	}
+	block, _, found := strings.Cut(rest, "}")
+	if !found {
+		t.Fatalf("rule %q is not closed", selector)
+	}
+	decls := make([]string, 0)
+	for line := range strings.SplitSeq(block, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			decls = append(decls, line)
+		}
+	}
+	return decls
+}
+
 // TestAssets_UseFlatColors rejects hard-coded colors in markup and scripts
 // and blended or translucent color sources anywhere in the embedded assets.
 func TestAssets_UseFlatColors(t *testing.T) {

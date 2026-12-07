@@ -16,6 +16,7 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/theme"
 )
 
 const (
@@ -132,6 +133,7 @@ type baseView struct {
 	PageTitle       string
 	AssetVersion    string
 	ActivePath      string
+	Theme           string // "light", "dark", or "" to follow the system
 	T               i18n.Bundle
 	AuthEnabled     bool
 	IsAuthenticated bool
@@ -148,6 +150,11 @@ func (h *Handler) resolveBaseView(
 		i18n.SetCookie(w, r, lang)
 	}
 
+	mode, themeFromQuery := theme.Resolve(r)
+	if themeFromQuery {
+		theme.SetCookie(w, r, mode)
+	}
+
 	authEnabled := h.auth != nil && h.auth.IsEnabled()
 	isAuthenticated := h.auth == nil || h.auth.IsAuthenticated(r)
 
@@ -155,6 +162,7 @@ func (h *Handler) resolveBaseView(
 		PageTitle:       pageTitle,
 		AssetVersion:    h.assetVersion,
 		ActivePath:      activePath,
+		Theme:           mode.Code(),
 		T:               i18n.Get(lang),
 		AuthEnabled:     authEnabled,
 		IsAuthenticated: isAuthenticated,

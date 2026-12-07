@@ -95,6 +95,9 @@ type Bundle struct {
 	SkipLink          string
 	MenuLabel         string
 	LangLabel         string
+	ThemeLabel        string
+	ThemeToDark       string
+	ThemeToLight      string
 	BreadcrumbLabel   string
 	SiteTitle         string
 	UniversityName    string
@@ -210,6 +213,9 @@ func turkishBundle() Bundle {
 		SkipLink:         "Ana içeriğe geç",
 		MenuLabel:        "Menü",
 		LangLabel:        "Dil seçimi",
+		ThemeLabel:       "Tema",
+		ThemeToDark:      "Koyu temaya geç",
+		ThemeToLight:     "Açık temaya geç",
 		BreadcrumbLabel:  "Sayfa konumu",
 		SiteTitle:        "Okan Üniversitesi Bilgisayar Mühendisliği — Öğrenci Vitrin Projesi",
 		UniversityName:   "OKAN ÜNİVERSİTESİ",
@@ -347,6 +353,9 @@ func englishBundle() Bundle {
 		SkipLink:         "Skip to main content",
 		MenuLabel:        "Menu",
 		LangLabel:        "Language",
+		ThemeLabel:       "Theme",
+		ThemeToDark:      "Switch to dark mode",
+		ThemeToLight:     "Switch to light mode",
 		BreadcrumbLabel:  "Breadcrumb",
 		SiteTitle:        "Okan University Computer Engineering — Student Showcase",
 		UniversityName:   "OKAN UNIVERSITY",

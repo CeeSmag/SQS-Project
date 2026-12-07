@@ -6,6 +6,7 @@
 cmd/server/         -> Composition root: config load, slog JSON logger, DI wiring, SIGTERM (20s) shutdown
 internal/config/    -> Typed env-var loading & presence-only Component status (zero secret retention in UI)
 internal/i18n/      -> Turkish (default) and English catalog, query/cookie resolution
+internal/theme/     -> light/dark choice from ?theme= or the theme cookie (unset = follow the OS)
 internal/service/   -> Outbound integrations: ChatService (VK_LLM_*), MailService (VK_MAIL_*), AuthService (VK_AUTH_*)
 internal/handler/   -> Thin HTTP handlers consuming small interfaces (ChatClient, MailSender, AuthProvider)
 internal/server/    -> Go 1.22+ ServeMux routing, security headers, logging, panic recovery, optional SSO middleware
@@ -37,8 +38,9 @@ Incoming HTTP Request
 ## Front-End Structure
 
 - `web/templates/layout.html` holds the shared shell (sticky header, popover mobile menu, faculty strip, footer) and an `icon` sub-template: inline 24px stroke SVGs that inherit `currentColor`. Component keys from `config` (`database`, `redis`, `rustfs`, `llm`, `mail`, `auth`) double as icon names.
-- `web/static/css/main.css` uses cascade layers (`reset, base, theme, layout, components, utilities`). Design tokens live in the `theme` layer and are the only place color literals appear; light values come first and a `prefers-color-scheme: dark` block overrides them. Components reference semantic tokens (`--surface`, `--text-muted`, `--ok-*`, `--warn-*`, `--err-*`, `--deep-*`). Styling is flat: no smooth gradients, glows, blur, translucency, or `color-mix` (the hero dot grid is a hard-edged 1px pattern). `web/embed_test.go` enforces this: CSS colors outside the tokens, colors hard-coded in templates or JS, translucent hex, and SVG gradients, filters, or opacity all fail the build.
+- `web/static/css/main.css` uses cascade layers (`reset, base, theme, layout, components, utilities`). Design tokens live in the `theme` layer and are the only place color literals appear; light values come first; dark values apply on `:root[data-theme="dark"]` (an explicit choice rendered by the server) and, inside `prefers-color-scheme: dark`, on `:root:not([data-theme="light"])`. Both dark lists must match, which `TestAssets_DarkTokensStayInSync` checks. Components reference semantic tokens (`--surface`, `--text-muted`, `--ok-*`, `--warn-*`, `--err-*`, `--deep-*`). Styling is flat: no smooth gradients, glows, blur, translucency, or `color-mix` (the hero dot grid is a hard-edged 1px pattern). `web/embed_test.go` enforces this: CSS colors outside the tokens, colors hard-coded in templates or JS, translucent hex, and SVG gradients, filters, or opacity all fail the build.
 - JavaScript is progressive enhancement only. `console.js` color-codes the server-rendered log lines and appends simulated ones. `forms.js` adds accessible validation feedback, character counters, suggested chat prompts, and a busy state that blocks double submits. Pages work without JavaScript.
 - CSP compatibility: no inline `<script>`, no `style=""` attributes, and all dynamic text goes through `textContent`.
 - Cache busting: `handler.New` hashes the embedded CSS, JS, and images (`assetVersion`) and templates append `?v=<hash>` to asset URLs.
-- The PCB hero ships as `pcb-hero.svg` (light) and `pcb-hero-dark.svg` (dark), selected by a `<picture>` source with `media="(prefers-color-scheme: dark)"`.
+- The PCB hero ships as `pcb-hero.svg` (light) and `pcb-hero-dark.svg` (dark), selected by a `<picture>` source with `media="(prefers-color-scheme: dark)"` when no theme is stored, or rendered directly when the visitor chose one.
+- Theme switch: `layout.html` renders two links (`?theme=dark` with a sun knob, `?theme=light` with a moon knob); CSS shows only the one leading away from the active theme, including the OS theme when no cookie exists. No JavaScript is involved.

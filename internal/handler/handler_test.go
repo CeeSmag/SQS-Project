@@ -17,6 +17,7 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/theme"
 	"github.com/okan-ceng/faculty-pcb-showcase/web"
 )
 
@@ -239,6 +240,103 @@ func TestHandler_HomeAndLocalization(t *testing.T) {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
 		}
 	})
+}
+
+// TestHandler_ThemeSwitching covers the light/dark switch: no stored choice
+// follows the OS, ?theme= sets a cookie, and the cookie persists the choice.
+func TestHandler_ThemeSwitching(t *testing.T) {
+	t.Parallel()
+
+	h := newTestHandler(t, handler.Deps{})
+
+	tests := []struct {
+		name        string
+		target      string
+		cookieVal   string
+		wantCookie  string
+		contains    []string
+		notContains []string
+	}{
+		{
+			name:   "no choice follows the system preference",
+			target: "/",
+			contains: []string{
+				`<meta name="color-scheme" content="light dark">`,
+				`href="/?theme=dark"`,
+				`href="/?theme=light"`,
+				`class="theme-switch"`,
+				`media="(prefers-color-scheme: dark)"`,
+			},
+			notContains: []string{"data-theme="},
+		},
+		{
+			name:       "query selects dark and sets cookie",
+			target:     "/?theme=dark",
+			wantCookie: "dark",
+			contains: []string{
+				`data-theme="dark"`,
+				`<meta name="color-scheme" content="dark">`,
+				`<source srcset="/static/img/pcb-hero-dark.svg?v=`,
+			},
+			notContains: []string{`media="(prefers-color-scheme: dark)"`},
+		},
+		{
+			name:        "query selects light and drops the dark hero source",
+			target:      "/?theme=light",
+			wantCookie:  "light",
+			contains:    []string{`data-theme="light"`, `<meta name="color-scheme" content="light">`},
+			notContains: []string{"pcb-hero-dark.svg"},
+		},
+		{
+			name:      "cookie persists dark",
+			target:    "/",
+			cookieVal: "dark",
+			contains:  []string{`data-theme="dark"`},
+		},
+		{
+			name:        "invalid query is ignored and sets no cookie",
+			target:      `/?theme=dark"><script>`,
+			notContains: []string{"data-theme=", "<script>"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, tt.target, http.NoBody)
+			if tt.cookieVal != "" {
+				req.AddCookie(&http.Cookie{Name: theme.CookieName, Value: tt.cookieVal})
+			}
+			rec := httptest.NewRecorder()
+			h.Home(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+			}
+			body := rec.Body.String()
+			for _, fragment := range tt.contains {
+				if !strings.Contains(body, fragment) {
+					t.Errorf("home HTML missing %q", fragment)
+				}
+			}
+			for _, fragment := range tt.notContains {
+				if strings.Contains(body, fragment) {
+					t.Errorf("home HTML must not contain %q", fragment)
+				}
+			}
+
+			var gotCookie string
+			for _, c := range rec.Result().Cookies() {
+				if c.Name == theme.CookieName {
+					gotCookie = c.Value
+				}
+			}
+			if gotCookie != tt.wantCookie {
+				t.Errorf("theme cookie = %q, want %q", gotCookie, tt.wantCookie)
+			}
+		})
+	}
 }
 
 func TestHandler_Chat(t *testing.T) {

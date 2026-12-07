@@ -128,6 +128,14 @@
     --strip-bg: var(--void);
     --strip-text: var(--mist);
 
+    /* Theme switch on the navy header (same in both modes) */
+    --toggle-day-track: #0B2647;
+    --toggle-day-knob: var(--white);
+    --toggle-day-icon: var(--navy);
+    --toggle-night-track: var(--white);
+    --toggle-night-knob: var(--void);
+    --toggle-night-icon: var(--white);
+
     --font-display: "Red Hat Display", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-body: "Red Hat Text", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
@@ -146,8 +154,64 @@
     accent-color: var(--navy);
   }
 
+  /* Dark tokens apply when the visitor chose dark (data-theme="dark", set by
+     the server from the theme cookie) or, with no stored choice, when the OS
+     prefers dark. The two declaration lists must stay identical; web/embed_test.go
+     checks that they do. */
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --bg: var(--ink);
+    --surface: var(--panel);
+    --surface-alt: #0B1627;
+    --line: #1E3252;
+    --line-strong: #2C4670;
+    --control-line: #3A5A86;
+    --pattern: var(--panel);
+
+    --text: #E6EDF6;
+    --text-muted: #A3B4CC;
+    --link: #8DB4EC;
+    --accent: #2763AE;
+    --accent-hover: #1D5296;
+    --on-accent: var(--white);
+    --focus: #8DB4EC;
+
+    --ok-bg: #0F2A1E;
+    --ok-text: #8FD9AE;
+    --ok-line: #2E6B4A;
+    --ok-dot: #4FB37C;
+    --warn-bg: #2A2210;
+    --warn-text: #EBCB7A;
+    --warn-line: #6B5523;
+    --err-bg: #2E1316;
+    --err-text: #F2A0A6;
+    --err-line: #7A2E35;
+    --off-bg: #0B1627;
+    --off-text: #A3B4CC;
+    --off-line: #2C4670;
+
+    --brand-line: #2C63A6;
+
+    --deep-bg: #0A1A33;
+    --deep-panel: var(--void);
+    --deep-line: #1E3252;
+    --deep-pattern: #16294A;
+    --deep-text: var(--white);
+    --deep-muted: #A3B4CC;
+    --deep-focus: #8DB4EC;
+
+    accent-color: #8DB4EC;
+  }
+
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+
       --bg: var(--ink);
       --surface: var(--panel);
       --surface-alt: #0B1627;
@@ -547,6 +611,80 @@
     text-decoration: none;
   }
 
+  /* ---------- Theme switch ----------
+     Light: sun knob on the left of a dark track. Dark: moon knob on the
+     right of a white track. Only the link leading to the other theme is
+     shown; with no stored choice the OS preference decides which. */
+  .theme-switch {
+    display: inline-flex;
+  }
+
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    width: 62px;
+    height: 34px;
+    padding: 3px;
+    border: 1.5px solid var(--brand-line);
+    border-radius: var(--radius-pill);
+    background: var(--toggle-day-track);
+    text-decoration: none;
+  }
+
+  .theme-knob {
+    display: grid;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 50%;
+    background: var(--toggle-day-knob);
+    color: var(--toggle-day-icon);
+    transition: transform 0.2s var(--ease-out);
+  }
+
+  .theme-knob .icon {
+    width: 15px;
+    height: 15px;
+  }
+
+  .theme-to-dark:hover .theme-knob {
+    transform: translateX(5px);
+  }
+
+  .theme-to-light {
+    display: none;
+    justify-content: flex-end;
+    background: var(--toggle-night-track);
+    border-color: var(--toggle-night-track);
+  }
+
+  .theme-to-light .theme-knob {
+    background: var(--toggle-night-knob);
+    color: var(--toggle-night-icon);
+  }
+
+  .theme-to-light:hover .theme-knob {
+    transform: translateX(-5px);
+  }
+
+  :root[data-theme="dark"] .theme-to-dark {
+    display: none;
+  }
+
+  :root[data-theme="dark"] .theme-to-light {
+    display: inline-flex;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .theme-to-dark {
+      display: none;
+    }
+
+    :root:not([data-theme="light"]) .theme-to-light {
+      display: inline-flex;
+    }
+  }
+
   .menu-btn {
     display: none;
     width: 42px;
@@ -684,12 +822,45 @@
       height: 28px;
     }
 
+    .header-inner,
     .header-actions {
+      gap: 8px;
+    }
+
+    .brand-link {
       gap: 8px;
     }
 
     .auth-btn {
       display: none;
+    }
+
+    .lang-option {
+      min-width: 34px;
+      padding: 0 8px;
+    }
+
+    .theme-toggle {
+      width: 54px;
+      height: 32px;
+    }
+
+    .theme-knob {
+      width: 23px;
+      height: 23px;
+    }
+  }
+
+  /* Narrow phones: keep the logos and move the wordmark off-screen (it stays
+     the link's accessible name) so the language and theme switches fit. */
+  @media (max-width: 460px) {
+    .brand-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 
@@ -2318,7 +2489,8 @@
     .lang-option,
     .status-pill,
     .status-badge,
-    .suggestion {
+    .suggestion,
+    .theme-toggle {
       border: 1px solid ButtonText;
     }
 
