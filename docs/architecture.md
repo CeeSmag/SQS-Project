@@ -37,7 +37,8 @@ Incoming HTTP Request
 ## Front-End Structure
 
 - `web/templates/layout.html` holds the shared shell (sticky header, popover mobile menu, faculty strip, footer) and an `icon` sub-template: inline 24px stroke SVGs that inherit `currentColor`. Component keys from `config` (`database`, `redis`, `rustfs`, `llm`, `mail`, `auth`) double as icon names.
-- `web/static/css/main.css` uses cascade layers (`reset, base, theme, layout, components, utilities`). Design tokens live in the `theme` layer; light values come first and `light-dark()` switches them for dark mode where supported.
+- `web/static/css/main.css` uses cascade layers (`reset, base, theme, layout, components, utilities`). Design tokens live in the `theme` layer and are the only place color literals appear; light values come first and a `prefers-color-scheme: dark` block overrides them. Components reference semantic tokens (`--surface`, `--text-muted`, `--ok-*`, `--warn-*`, `--err-*`, `--deep-*`). Styling is flat: no smooth gradients, glows, blur, translucency, or `color-mix` (the hero dot grid is a hard-edged 1px pattern). `web/embed_test.go` enforces this: CSS colors outside the tokens, colors hard-coded in templates or JS, translucent hex, and SVG gradients, filters, or opacity all fail the build.
 - JavaScript is progressive enhancement only. `console.js` color-codes the server-rendered log lines and appends simulated ones. `forms.js` adds accessible validation feedback, character counters, suggested chat prompts, and a busy state that blocks double submits. Pages work without JavaScript.
 - CSP compatibility: no inline `<script>`, no `style=""` attributes, and all dynamic text goes through `textContent`.
-- Cache busting: `handler.New` hashes the embedded CSS/JS (`assetVersion`) and templates append `?v=<hash>` to asset URLs.
+- Cache busting: `handler.New` hashes the embedded CSS, JS, and images (`assetVersion`) and templates append `?v=<hash>` to asset URLs.
+- The PCB hero ships as `pcb-hero.svg` (light) and `pcb-hero-dark.svg` (dark), selected by a `<picture>` source with `media="(prefers-color-scheme: dark)"`.

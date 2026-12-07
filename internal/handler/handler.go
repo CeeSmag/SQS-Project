@@ -189,13 +189,13 @@ func (h *Handler) render(
 	}
 }
 
-// assetVersion returns a short content hash of the embedded CSS and JS so
-// templates can reference "/static/...?v=<hash>". Static files are served with
+// assetVersion returns a short content hash of the embedded CSS, JS, and
+// images so templates can reference "/static/...?v=<hash>". Static files are served with
 // a one-hour Cache-Control, so without a versioned URL browsers would keep a
-// stale stylesheet after a deploy that changes the HTML structure.
+// stale stylesheet or image after a deploy that changes the HTML structure.
 func assetVersion(assets fs.FS) (string, error) {
 	sum := sha256.New()
-	for _, pattern := range []string{"static/css/*.css", "static/js/*.js"} {
+	for _, pattern := range []string{"static/css/*.css", "static/js/*.js", "static/img/*"} {
 		matches, err := fs.Glob(assets, pattern)
 		if err != nil {
 			return "", fmt.Errorf("listing assets %s: %w", pattern, err)

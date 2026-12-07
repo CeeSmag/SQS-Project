@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0a2147">
+  <meta name="theme-color" content="#144B8E">
   <meta name="description" content="{{.T.HeroSubtitle}}">
   <title>{{.PageTitle}} — {{.T.SiteTitle}}</title>
-  <link rel="icon" type="image/png" href="/static/img/okan-favicon.png">
+  <link rel="icon" type="image/png" href="/static/img/okan-favicon.png?v={{.AssetVersion}}">
   <link rel="preload" href="/static/fonts/red-hat-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/main.css?v={{.AssetVersion}}">
 </head>
@@ -19,13 +19,13 @@
       <a class="brand-link" href="/">
         <img
           class="brand-logo"
-          src="/static/img/{{if eq .T.LangCode "en"}}okan-logo-en.svg{{else}}okan-logo-tr.svg{{end}}"
+          src="/static/img/{{if eq .T.LangCode "en"}}okan-logo-en.svg{{else}}okan-logo-tr.svg{{end}}?v={{.AssetVersion}}"
           alt=""
           width="40"
           height="40"
         >
         <span class="brand-divider" aria-hidden="true"></span>
-        <img class="brand-seal" src="/static/img/seal.svg" alt="" width="32" height="32">
+        <img class="brand-seal" src="/static/img/seal.svg?v={{.AssetVersion}}" alt="" width="32" height="32">
         <span class="brand-text">
           <span class="brand-title">{{.T.UniversityName}}</span>
           <span class="brand-sub">{{.T.DepartmentName}}</span>
@@ -99,7 +99,7 @@
     <div class="container footer-grid">
       <div class="footer-brand">
         <div class="footer-brand-row">
-          <img src="/static/img/seal.svg" alt="" width="44" height="44">
+          <img src="/static/img/seal.svg?v={{.AssetVersion}}" alt="" width="44" height="44">
           <div>
             <p class="footer-brand-title">{{.T.UniversityName}}</p>
             <p class="footer-brand-sub">{{.T.DepartmentName}}</p>

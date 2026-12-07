@@ -8,13 +8,13 @@ An unofficial student showcase web application for the **Okan University Compute
 
 - **Look & Feel ("Faculty PCB Showcase"):**
   - Turkish (`tr`) default language with English (`en`) switch via `?lang=en`/`?lang=tr` query param and persistent `lang` cookie.
-  - Navy and crimson palette with automatic light/dark theme (`prefers-color-scheme`); the navy header, hero, and footer stay navy in both themes.
-  - Sticky frosted navy header: self-hosted official Okan University logo paired with the original circular three-column SVG seal, pill-style primary navigation, a `TR | EN` segmented language switch, and secondary links hidden at `<= 1200px`. At `<= 880px` the primary links move into a no-JavaScript popover menu (`popover` attribute).
-  - Single-line black faculty strip, gradient PCB hero with headline figures and status chips, and a simulated live telemetry console that color-codes log tags.
+  - Flat navy palette (`#144B8E` anchor with steel, mist, and white in light mode; ink, panel, and void in dark mode) plus muted green, amber, and red for status. Automatic light/dark theme via `prefers-color-scheme`; the navy header stays navy in both themes. No gradients, glows, blur, or translucency.
+  - Sticky solid navy header: self-hosted official Okan University logo paired with the original circular three-column SVG seal, pill-style primary navigation, a `TR | EN` segmented language switch, and secondary links hidden at `<= 1200px`. At `<= 880px` the primary links move into a no-JavaScript popover menu (`popover` attribute).
+  - Single-line black faculty strip, PCB hero (flat light and dark artwork) with headline figures and status chips, and a simulated live telemetry console that color-codes log tags.
   - Landing sections: department intro with three pillar cards and an "Explore the Platform" grid linking to chat, contact, and the control panel.
   - Inner pages share a navy page header with breadcrumbs and a configured / not-configured status pill. `/chat` is a messenger-style window with suggested prompts; `/mail` pairs the form with a privacy side panel; `/app` shows summary tiles and component cards.
   - Self-hosted variable `Red Hat Display` and `Red Hat Text` WOFF2 fonts (latin + latin-ext) embedded in the binary — zero external CDNs. Icons are inline SVG; no style attributes, so the strict CSP holds.
-  - Content-hashed asset URLs (`/static/css/main.css?v=<hash>`) so a deploy never pairs new HTML with a stale cached stylesheet.
+  - Content-hashed asset URLs (`/static/css/main.css?v=<hash>`, also on JS and images) so a deploy never pairs new HTML with a stale cached stylesheet or image.
 - **Routes:**
   - `GET /`: Landing page with PCB hero, live console panel, and department overview.
   - `GET / POST /chat`: AI chat backed by `VK_LLM_*`; displays `"AI not configured"` without crashing when unset.

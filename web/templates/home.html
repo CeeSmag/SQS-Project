@@ -23,15 +23,16 @@
     </div>
 
     <div class="hero-visual">
-      <div class="pcb-frame">
+      <picture class="pcb-frame">
+        <source srcset="/static/img/pcb-hero-dark.svg?v={{.AssetVersion}}" media="(prefers-color-scheme: dark)" type="image/svg+xml">
         <img
-          src="/static/img/pcb-hero.svg"
+          src="/static/img/pcb-hero.svg?v={{.AssetVersion}}"
           alt="{{.T.HeroImageAlt}}"
           width="800"
           height="440"
           fetchpriority="high"
         >
-      </div>
+      </picture>
       <span class="float-chip float-chip-a" aria-hidden="true">
         <span class="chip-dot"></span>GET /healthz · 200
       </span>

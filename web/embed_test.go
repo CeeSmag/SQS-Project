@@ -1,0 +1,137 @@
+package web_test
+
+import (
+	"io/fs"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/okan-ceng/faculty-pcb-showcase/web"
+)
+
+var (
+	hexColor = regexp.MustCompile(`#[0-9A-Fa-f]{8}\b|#[0-9A-Fa-f]{6}\b|#[0-9A-Fa-f]{3,4}\b`)
+	// alphaHex matches 4- and 8-digit hex colors, which carry translucency.
+	alphaHex = regexp.MustCompile(`#[0-9A-Fa-f]{8}\b|#[0-9A-Fa-f]{4}\b`)
+)
+
+// themeEndMarker is the section header that closes the @layer theme block
+// in main.css. Every color literal must appear before it.
+const themeEndMarker = "Reset & base"
+
+// TestAssets_CSSColorsLiveInThemeTokens keeps every color literal inside the
+// design-token block so components can only reference semantic tokens.
+func TestAssets_CSSColorsLiveInThemeTokens(t *testing.T) {
+	t.Parallel()
+
+	css, err := fs.ReadFile(web.Assets, "static/css/main.css")
+	if err != nil {
+		t.Fatalf("reading main.css: %v", err)
+	}
+	tokens, components, found := strings.Cut(string(css), themeEndMarker)
+	if !found {
+		t.Fatalf("main.css lacks the %q section marker", themeEndMarker)
+	}
+	if len(hexColor.FindAllString(tokens, -1)) == 0 {
+		t.Fatal("main.css theme block defines no colors")
+	}
+	for _, c := range hexColor.FindAllString(components, -1) {
+		t.Errorf("main.css uses color literal %s outside the theme tokens", c)
+	}
+}
+
+// TestAssets_UseFlatColors rejects hard-coded colors in markup and scripts
+// and blended or translucent color sources anywhere in the embedded assets.
+func TestAssets_UseFlatColors(t *testing.T) {
+	t.Parallel()
+
+	svgEffects := []string{
+		"<linearGradient", "<radialGradient", "<filter", "opacity=", "opacity:",
+		"rgba(", "hsla(", "feGaussianBlur", "mix-blend-mode",
+	}
+	tests := []struct {
+		name      string
+		pattern   string
+		allowed   []string // nil allows any opaque hex color
+		forbidden []string
+	}{
+		{
+			name:    "templates hard-code only the brand theme color",
+			pattern: "templates/*.html",
+			allowed: []string{"#144B8E"},
+		},
+		{
+			name:    "scripts hard-code no colors",
+			pattern: "static/js/*.js",
+			allowed: []string{},
+		},
+		{
+			name:      "svg art is flat and opaque",
+			pattern:   "static/img/*.svg",
+			forbidden: svgEffects,
+		},
+		{
+			name:    "stylesheets use opaque colors only",
+			pattern: "static/css/*.css",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			matches, err := fs.Glob(web.Assets, tt.pattern)
+			if err != nil {
+				t.Fatalf("glob %q: %v", tt.pattern, err)
+			}
+			if len(matches) == 0 {
+				t.Fatalf("pattern %q matched no embedded files", tt.pattern)
+			}
+			for _, name := range matches {
+				data, err := fs.ReadFile(web.Assets, name)
+				if err != nil {
+					t.Fatalf("reading %s: %v", name, err)
+				}
+				body := string(data)
+				for _, c := range alphaHex.FindAllString(body, -1) {
+					t.Errorf("%s uses translucent color %s", name, c)
+				}
+				if tt.allowed != nil {
+					for _, c := range hexColor.FindAllString(body, -1) {
+						if !slices.Contains(tt.allowed, strings.ToUpper(c)) {
+							t.Errorf("%s hard-codes color %s", name, c)
+						}
+					}
+				}
+				for _, banned := range tt.forbidden {
+					if strings.Contains(body, banned) {
+						t.Errorf("%s contains simulated color effect %q", name, banned)
+					}
+				}
+			}
+		})
+	}
+}
+
+// TestAssets_CSSHasNoSimulatedColorEffects rejects color functions and soft
+// effects (smooth gradients, glows, blur, translucency) so every surface is a
+// flat, solid color.
+func TestAssets_CSSHasNoSimulatedColorEffects(t *testing.T) {
+	t.Parallel()
+
+	css, err := fs.ReadFile(web.Assets, "static/css/main.css")
+	if err != nil {
+		t.Fatalf("reading main.css: %v", err)
+	}
+	body := string(css)
+	for _, banned := range []string{
+		"rgb(", "rgba(", "hsl(", "hsla(", "oklch(", "color-mix(",
+		"linear-gradient(", "conic-gradient(", "backdrop-filter", "opacity:", "filter:",
+		"text-shadow", "mix-blend-mode",
+	} {
+		if strings.Contains(body, banned) {
+			t.Errorf("main.css contains banned color effect %q", banned)
+		}
+	}
+}
