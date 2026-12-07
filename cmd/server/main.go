@@ -23,9 +23,11 @@ import (
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
-	defer stop()
+	err := run(ctx, os.Getenv, os.Environ(), os.Stdout, nil)
+	// Release the signal handler explicitly: os.Exit below would skip a defer.
+	stop()
 
-	if err := run(ctx, os.Getenv, os.Environ(), os.Stdout, nil); err != nil {
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "server exited with error: %v\n", err)
 		os.Exit(1)
 	}

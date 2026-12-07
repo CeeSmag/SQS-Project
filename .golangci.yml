@@ -42,6 +42,15 @@ linters:
         - name: error-strings
         - name: error-naming
 
+  exclusions:
+    rules:
+      # Tests inject dummy secrets (to prove they never leak into /app) and
+      # build request cookies by hand; neither reaches production code.
+      - path: _test\.go
+        linters:
+          - gosec
+        text: "G101|G124"
+
 formatters:
   enable:
     - gofmt

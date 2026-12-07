@@ -1,5 +1,7 @@
 # Faculty PCB Showcase — Istanbul Okan University Computer Engineering
 
+[![CI](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml) [![CodeQL](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml)
+
 Unofficial student showcase Go web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built with the Go `1.26` standard library for stateless deployment on **VibeHub**.
 
 > Unofficial student demo. Not affiliated with Istanbul Okan University.
@@ -57,7 +59,20 @@ Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://l
 ```bash
 go vet ./...
 go test -race ./...
+golangci-lint run ./...
+govulncheck ./...
 ```
+
+### Continuous Integration
+
+GitHub Actions runs on every push to `main` and every pull request:
+
+| Workflow | Checks |
+| --- | --- |
+| [`ci.yml`](./.github/workflows/ci.yml) | `go mod verify`, tidy and `gofmt` checks, `go vet`, `go test -race -shuffle=on` on Go `1.26` and latest stable (coverage in the job summary), golangci-lint `v2.15.0`, govulncheck, and a Docker build whose container must answer `/healthz` and `/readyz` as a non-root user |
+| [`codeql.yml`](./.github/workflows/codeql.yml) | CodeQL `security-extended` for Go and for the workflows themselves, also weekly; results under **Security → Code scanning** |
+
+[`dependabot.yml`](./.github/dependabot.yml) opens weekly update PRs for Go modules, the pinned actions, and the Docker base images. Actions are pinned by commit SHA.
 
 ## Configuration (Environment Variables)
 

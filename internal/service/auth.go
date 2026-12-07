@@ -67,7 +67,9 @@ func (a *AuthService) LoginURL(next string) string {
 // ClearSession expires the local session cookie.
 func (a *AuthService) ClearSession(w http.ResponseWriter, r *http.Request) {
 	isSecure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
-	http.SetCookie(w, &http.Cookie{
+	// security: Secure follows the request scheme so plain-HTTP local runs can
+	// still expire the cookie; HttpOnly and SameSite=Lax are always set.
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: Secure is set whenever the request is HTTPS
 		Name:     SessionCookieName,
 		Value:    "",
 		Path:     "/",

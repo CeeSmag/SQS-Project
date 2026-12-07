@@ -35,6 +35,12 @@ Incoming HTTP Request
 - Multi-stage `Dockerfile` (`golang:1.26-alpine` → pinned `alpine:3.21`) runs as non-root `USER 65532`, exposes `8080`, and probes `/healthz`.
 - `SIGTERM` triggers `http.Server.Shutdown` with a 20-second deadline to drain active requests cleanly.
 
+## Continuous Integration
+
+- `ci.yml` mirrors the local gates (`go vet`, `go test -race`, golangci-lint, govulncheck) and adds a container check: it builds the `Dockerfile`, runs the image, and requires `200` from `/healthz` and `/readyz` and a non-zero UID.
+- gosec runs inside golangci-lint. Test files are excluded only for G101 (dummy secrets that prove `/app` never leaks them) and G124 (hand-built request cookies). Production suppressions are inline `//nolint:gosec` with the reason: cookie `Secure` follows the request scheme, and the SSO redirect host comes from `VK_AUTH_URL` while `next` passes `SanitizeNext`.
+- `codeql.yml` uploads CodeQL results to code scanning; `dependabot.yml` keeps modules, actions, and base images current.
+
 ## Front-End Structure
 
 - `web/templates/layout.html` holds the shared shell (sticky header, popover mobile menu, faculty strip, footer) and an `icon` sub-template: inline 24px stroke SVGs that inherit `currentColor`. Component keys from `config` (`database`, `redis`, `rustfs`, `llm`, `mail`, `auth`) double as icon names.

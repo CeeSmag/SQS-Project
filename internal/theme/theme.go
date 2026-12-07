@@ -78,7 +78,9 @@ func SetCookie(w http.ResponseWriter, r *http.Request, mode Mode) {
 	}
 
 	isSecure := r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
-	http.SetCookie(w, &http.Cookie{
+	// security: a non-sensitive preference; Secure follows the request scheme
+	// so plain-HTTP local runs still persist it.
+	http.SetCookie(w, &http.Cookie{ //nolint:gosec // G124: Secure is set whenever the request is HTTPS
 		Name:     CookieName,
 		Value:    mode.Code(),
 		Path:     "/",

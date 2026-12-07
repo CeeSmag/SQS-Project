@@ -113,3 +113,4 @@ Before any commit, push, build, or deploy:
 3. Ask the user for explicit approval before every commit, push, build, or deploy.
 4. Trigger VibeHub builds via VibeHub MCP tools, poll until `data.phase` is terminal, inspect build logs for all `FINDING` lines, resolve any findings, and deploy only after user approval.
 5. Never print tokens or the contents of `.local.env`.
+6. GitHub Actions (`.github/workflows/ci.yml`, `codeql.yml`) MUST stay green on `main`: race-enabled shuffled tests on Go `1.26` and stable, golangci-lint, govulncheck, a Docker build with `/healthz` and `/readyz` probes, and CodeQL. Actions are pinned by commit SHA with read-only default permissions.

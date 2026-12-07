@@ -272,7 +272,9 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	next := service.SanitizeNext(r.URL.Query().Get("next"))
-	http.Redirect(w, r, h.auth.LoginURL(next), http.StatusFound)
+	// security: the redirect host comes from operator-set VK_AUTH_URL, never the
+	// request; "next" is reduced to a local path by SanitizeNext (tested).
+	http.Redirect(w, r, h.auth.LoginURL(next), http.StatusFound) //nolint:gosec // G710: target host is server config, next is sanitized
 }
 
 // Logout clears the local SSO session cookie and redirects to "/".
