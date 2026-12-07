@@ -162,7 +162,7 @@ func loggingMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 			r.Context(),
 			"http request",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", logSafe(r.URL.Path),
 			"status", rec.status,
 			"duration_ms", time.Since(start).Milliseconds(),
 		)
@@ -173,10 +173,18 @@ func recoverMiddleware(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if rec := recover(); rec != nil {
-				logger.ErrorContext(r.Context(), "panic recovered", "panic", rec, "path", r.URL.Path)
+				logger.ErrorContext(r.Context(), "panic recovered", "panic", rec, "path", logSafe(r.URL.Path))
 				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			}
 		}()
 		next.ServeHTTP(w, r)
 	})
+}
+
+// logSafe removes CR and LF from a request-controlled value before it is
+// logged, so a crafted URL such as "/x%0A{...}" cannot forge extra log lines
+// even if the JSON handler is later swapped for a line-based one.
+func logSafe(s string) string {
+	s = strings.ReplaceAll(s, "\n", "")
+	return strings.ReplaceAll(s, "\r", "")
 }

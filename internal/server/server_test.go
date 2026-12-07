@@ -1,11 +1,14 @@
 package server_test
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
@@ -18,7 +21,12 @@ import (
 func buildTestRouter(t *testing.T, authCfg config.Auth) http.Handler {
 	t.Helper()
 
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	return buildTestRouterWithLogger(t, authCfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+}
+
+func buildTestRouterWithLogger(t *testing.T, authCfg config.Auth, logger *slog.Logger) http.Handler {
+	t.Helper()
+
 	authSvc := service.NewAuthService(authCfg)
 	chatSvc := service.NewChatService(config.LLM{}, nil)
 	mailSvc := service.NewMailService(config.Mail{})
@@ -154,4 +162,87 @@ func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestServer_RequestLogStripsLineBreaksFromPath(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name     string
+		target   string
+		wantPath string
+	}{
+		{
+			name:     "plain path is logged unchanged",
+			target:   "/healthz",
+			wantPath: "/healthz",
+		},
+		{
+			name:     "encoded line feed cannot forge a log line",
+			target:   "/x%0A%7B%22msg%22:%22forged%22%7D",
+			wantPath: `/x{"msg":"forged"}`,
+		},
+		{
+			name:     "encoded carriage return and line feed are removed",
+			target:   "/a%0D%0Ab",
+			wantPath: "/ab",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := &pathRecorder{}
+			router := buildTestRouterWithLogger(t, config.Auth{}, slog.New(rec))
+
+			router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(
+				t.Context(),
+				http.MethodGet,
+				tt.target,
+				nil,
+			))
+
+			paths := rec.loggedPaths()
+			if len(paths) != 1 {
+				t.Fatalf("logged %d request paths, want 1: %q", len(paths), paths)
+			}
+			if paths[0] != tt.wantPath {
+				t.Errorf("logged path = %q, want %q", paths[0], tt.wantPath)
+			}
+		})
+	}
+}
+
+// pathRecorder is a slog.Handler that keeps the "path" attribute of every
+// record, so tests can assert exactly what the request logger emitted.
+type pathRecorder struct {
+	mu    sync.Mutex
+	paths []string
+}
+
+var _ slog.Handler = (*pathRecorder)(nil)
+
+func (p *pathRecorder) Enabled(context.Context, slog.Level) bool { return true }
+
+func (p *pathRecorder) Handle(_ context.Context, r slog.Record) error {
+	r.Attrs(func(a slog.Attr) bool {
+		if a.Key == "path" {
+			p.mu.Lock()
+			p.paths = append(p.paths, a.Value.String())
+			p.mu.Unlock()
+		}
+		return true
+	})
+	return nil
+}
+
+func (p *pathRecorder) WithAttrs([]slog.Attr) slog.Handler { return p }
+
+func (p *pathRecorder) WithGroup(string) slog.Handler { return p }
+
+func (p *pathRecorder) loggedPaths() []string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.paths)
 }
