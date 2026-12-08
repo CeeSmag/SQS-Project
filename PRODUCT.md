@@ -1,6 +1,6 @@
 # Product Overview — Faculty PCB Showcase
 
-An unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built in Go (`1.26`, standard library plus `github.com/jackc/pgx/v5` for PostgreSQL) for stateless deployment on **VibeHub**. It also hosts the CENG413 term project, a requirements, sprint and test tracker.
+An unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built in Go (`1.26`, standard library plus `github.com/jackc/pgx/v5` for PostgreSQL) for stateless deployment on **VibeHub**. It also hosts the CENG413 term project, a requirements, sprint and test tracker. The tracker implements the brief's 24 required features (`FR-01` … `FR-24` in [REQUIREMENTS.md](./REQUIREMENTS.md)) and the optional roles and permissions; evidence attachments and AI features are not implemented.
 
 > Unofficial student demo. Not affiliated with Istanbul Okan University.
 

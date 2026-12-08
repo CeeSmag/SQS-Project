@@ -53,6 +53,19 @@ Incoming HTTP Request
 - `handler.RegisterTrackerRoutes` owns the tracker route table, so handler tests drive the real routes. Form actions are POSTs that answer `303` on success; a `ValidationError` re-renders the page with `422`, keeping the input (`formState`). The JSON API under `/api/v1/` reuses the same service calls and status mapping and answers errors as `{"error","message"}`.
 - Users come from the VibeHub login: `AuthService.CompleteLogin` returns the identity and the callback upserts it. A failed upsert is logged and does not block sign-in.
 
+### Feature map
+
+| Block (REQUIREMENTS.md) | Service (`internal/tracker`) | Handlers (`internal/handler`) | Tests |
+|---|---|---|---|
+| Project and epic, `FR-01` … `FR-04` | `service.go`, `service_requirements.go` | `tracker.go`, `tracker_requirements.go` | `service_test.go`, `service_requirements_test.go`, `tracker_test.go`, `tracker_requirements_test.go` |
+| Requirements, `FR-05` … `FR-08` | `service_requirements.go`, `service_status.go` | `tracker_requirements.go`, `tracker_api.go` | `service_requirements_test.go`, `tracker_requirements_test.go`, `tracker_api_test.go` |
+| Test cases, `FR-09` … `FR-13` | `service_testcases.go` | `tracker_testcases.go` | `service_testcases_test.go`, `tracker_testcases_test.go` |
+| Sprint, `FR-14` … `FR-17` | `service_sprints.go` | `tracker_sprints.go` | `service_sprints_test.go`, `tracker_sprints_test.go` |
+| Execution and live status, `FR-18` … `FR-24` | `service_runs.go`, `status.go`, `service_status.go`, `service_board.go` | `tracker_runs.go`, `tracker_board.go`, `web/static/js/board.js` | `status_test.go`, `service_runs_test.go`, `service_board_test.go`, `tracker_runs_test.go`, `tracker_board_test.go` |
+| Roles, `OPT-01` | `tracker.go` (`Role.Permissions`) | every handler, through the service | `tracker_test.go` (`TestRole_Permissions`), `TestHandler_APIArchiveRequirement` |
+
+Both stores pass the contract suite in `internal/tracker/trackertest`; `TestHandler_trackerDemoPath` drives the demo from the brief end to end (project → requirement → test → sprint → run → failed step → board).
+
 ## Login Sessions
 
 - The VibeHub edge does not authenticate requests for the app, so the app owns the session. After the login proxy returns `?code=`, `AuthService.CompleteLogin` posts it to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/token` and stores only `user_key` and an expiry in a cookie signed with HMAC-SHA256.

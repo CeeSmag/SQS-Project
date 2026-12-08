@@ -3,13 +3,13 @@
 
 **Technology Stack:** Go `1.26` web application (standard library first)  
 **Target Platform:** VibeHub  
-**Source Specification:** `teacher-docs/okan-uni-ceng413-main/Term Project/sample-prompt.md`
+**Source Specifications:** `teacher-docs/okan-uni-ceng413-main/Term Project/TermProject.pdf` (tracker, `FR-nn`) and `sample-prompt.md` (site shell, `SH-nn`)
 
 ---
 
 ## 1. Project Overview
 
-Build an unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*) in Go, packaged as a stateless container for **VibeHub**.
+Build an unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*) in Go, packaged as a stateless container for **VibeHub**. Inside it runs the CENG413 term project: a tracker for requirements, sprints and tests, where project managers, analysts and QA share one live picture of what is verified.
 
 ### Mandatory Footer Disclaimer
 Every rendered HTML page MUST include the footer note:
@@ -36,24 +36,101 @@ Every rendered HTML page MUST include the footer note:
 
 ---
 
-## 3. Functional Page & Route Requirements
+## 3. Functional Requirements
 
 All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `POST /chat`) and return `405 Method Not Allowed` for unsupported methods.
 
-### `FR-01` — Landing Page (`GET /`)
+### 3.1 Tracker: required features (`FR-01` … `FR-24`)
+The CENG413 term project (`TermProject.pdf`) is a tracker for requirements, sprints and tests under `/tracker/...`, with a JSON API under `/api/v1/projects/...`. The brief groups its 24 required features into five blocks; each block below lists them in the brief's order. Traceability runs epic → requirement → test case → step → result.
+
+#### Project and epic (`FR-01` … `FR-04`)
+| ID | Feature | Acceptance Criteria |
+|---|---|---|
+| **FR-01** | **Create a project** | Any signed-in user creates a project (name ≤ 120 characters, description ≤ 2000) and becomes its project manager. |
+| **FR-02** | **Edit a project** | The manager edits the name and description. |
+| **FR-03** | **Archive a project** | The manager archives or restores the project. An archived project stays readable; every change answers `409` until it is restored. |
+| **FR-04** | **Epics with priority** | The manager writes epics (title ≤ 120, description ≤ 2000, priority `critical`/`high`/`medium`/`low`), numbered per project `EP-01`, `EP-02`, …, and edits, archives or restores them. New requirements cannot be filed under an archived epic. |
+
+#### Requirements (`FR-05` … `FR-08`)
+| ID | Feature | Acceptance Criteria |
+|---|---|---|
+| **FR-05** | **Create a requirement** | Managers and analysts write functional requirements under an active epic of the same project (title ≤ 200; description and acceptance criteria ≤ 4000 each; priority), numbered `REQ-01`, `REQ-02`, …. |
+| **FR-06** | **Edit a requirement** | Managers and analysts edit a requirement, move it to another epic, and archive or restore it. |
+| **FR-07** | **Filter requirements** | The list filters by epic, priority, derived status, text in code or title, and archived state. |
+| **FR-08** | **See linked tests** | Each requirement page shows its acceptance criteria, its derived status, the test cases linked to it with each test's latest status, and the sprints it is planned into. |
+
+#### Test cases (`FR-09` … `FR-13`)
+| ID | Feature | Acceptance Criteria |
+|---|---|---|
+| **FR-09** | **Create a test case** | Managers and QA write test cases (title ≤ 200; preconditions and test data ≤ 4000 each), numbered `TC-01`, `TC-02`, …, and edit, archive or restore them. Archiving removes the test case from its requirements' status and blocks edits (`409`) until it is restored. The list filters by linked requirement, text in code or title, and archived state. |
+| **FR-10** | **Link to requirements** | A test case links to any number of active requirements of the same project. A link to a requirement archived later is kept. |
+| **FR-11** | **Ordered steps** | A test case has ordered steps (action ≤ 2000 and required, expected result ≤ 2000, at most 50 steps) that can be added, edited and deleted. |
+| **FR-12** | **Reorder steps** | A step moves up or down; positions stay contiguous from 1. |
+| **FR-13** | **Copy a test case** | A copy duplicates the steps and links under a new code with a chosen title (empty means the source title). |
+
+#### Sprint (`FR-14` … `FR-17`)
+| ID | Feature | Acceptance Criteria |
+|---|---|---|
+| **FR-14** | **Create a sprint** | The manager creates sprints (name ≤ 120, goal ≤ 2000), numbered `SP-01`, `SP-02`, …, and edits them. |
+| **FR-15** | **Add requirements** | The manager adds active requirements of the same project to a sprint. |
+| **FR-16** | **Remove requirements** | The manager removes requirements from a sprint. |
+| **FR-17** | **Sprint states** | A sprint moves only forward: planned → active → closed, recording the start and close times. Asking for the state it already has changes nothing, so a repeated post is harmless. A project has at most one active sprint (`422` otherwise; PostgreSQL enforces it with a partial unique index). A closed sprint cannot change (`409`). |
+
+#### Execution and live status (`FR-18` … `FR-24`)
+| ID | Feature | Acceptance Criteria |
+|---|---|---|
+| **FR-18** | **Start a test run** | Managers and QA start a run of an active test case that has at least one step. The run copies the steps, so later step edits never rewrite recorded results. Runs are numbered per test case (`TC-01 #1`, `#2`, …). |
+| **FR-19** | **Record step results** | For each step QA records an outcome (`passed`, `failed`, or back to `not_run`) and a note (≤ 2000), stored with who recorded it and when. Only the newest run of a test case accepts results; older runs are read-only history (`409`). |
+| **FR-20** | **Derived test status** | A run fails when any step failed, passes when all steps passed, and has otherwise not run. A test case's status is its newest run's status. |
+| **FR-21** | **Derived requirement status** | A requirement's status comes from the newest status of each active linked test case: any failed test fails it, all passed tests verify it, otherwise it waits for tests. Status is computed on every read, so a recorded result shows everywhere at once. |
+| **FR-22** | **Sprint board** | Each sprint has a board that groups its requirements into waiting, failed and verified columns. `/tracker/projects/{project}/board` opens the active sprint, or else the newest one. Without JavaScript the board still renders and updates on reload. |
+| **FR-23** | **Live board** | The board page polls `GET /api/v1/projects/{project}/sprints/{sprint}/board` every 5 seconds, redraws the columns only when something changed, and announces moved requirements to screen readers. It pauses while the tab is hidden and backs off, then stops, after repeated errors. |
+| **FR-24** | **History** | Each test case lists its runs newest first with who started them, when, step counts and status. Each requirement lists the runs of its linked test cases as its verification history. Each run shows every step's result, note, recorder and time. |
+
+### 3.2 Tracker: optional features
+| ID | Feature | State | Acceptance Criteria |
+|---|---|---|---|
+| **OPT-01** | **Roles and permissions** | Implemented | Login through VibeHub SSO and one role per project member (see the matrix below). A QA analyst cannot archive (delete) a requirement: the page and the API answer `403`. |
+| **OPT-02** | **Evidence attachments** | Not implemented | — |
+| **OPT-03** | **AI features** | Not implemented | — |
+
+- **Users:** Tracker users are the VibeHub login identities. `/auth/callback` records `user_key`, email and name; a failure to record does not block sign-in. The tracker stores no passwords. With SSO disabled, every visitor acts as the single local user `local`.
+- **Members:** The manager adds a user who has signed in at least once, by email (case-insensitive) or `user_key`, with a role; changes a member's role; or removes a member. The last manager can be neither removed nor demoted.
+- **Roles:** Each project member has exactly one role: project manager (`pm`), analyst (`analyst`) or QA (`qa`). Every member may read everything in the project. Changes are allowed by role:
+
+  | Change | pm | analyst | qa |
+  |---|---|---|---|
+  | Edit, archive or restore the project; add, re-role or remove members (FR-02, FR-03) | ✓ | | |
+  | Create, edit, archive or restore epics (FR-04) | ✓ | | |
+  | Create, edit, archive or restore requirements (FR-05, FR-06) | ✓ | ✓ | |
+  | Test cases, steps, links and copies (FR-09 … FR-13) | ✓ | | ✓ |
+  | Sprints, their states and their requirements (FR-14 … FR-17) | ✓ | | |
+  | Start test runs and record step results (FR-18, FR-19) | ✓ | | ✓ |
+
+### 3.3 Tracker: rules for every feature
+- **Access:** Pages list and show only projects the user belongs to. A non-member or an unknown project id gets `404`; a role that may not perform an action gets `403`; an unauthenticated request with SSO on gets `401`.
+- **Validation:** Invalid input re-renders the page with `422`, the user's input, and a localized message next to the field. Successful form posts redirect with `303` (post/redirect/get).
+- **JSON API:** `GET /api/v1/projects/{project}/requirements` returns the filtered list (`{"requirements": [...]}`, never `null`); `DELETE /api/v1/projects/{project}/requirements/{requirement}` archives the requirement (`204`); `GET /api/v1/projects/{project}/sprints/{sprint}/board` returns the board (`{"sprint", "columns": [{"status", "label", "requirements"}], "total"}`, empty columns as `[]`). Errors are JSON `{"error": code, "message": text}` with the same statuses as the pages (`401`, `403`, `404`, `409`, `422`).
+- **Storage:** With `DATABASE_URL` set, data lives in PostgreSQL via `pgx/v5` (`pgxpool`, at most 10 connections). Numbered SQL migrations are embedded in the binary and applied at startup inside a transaction each, under a PostgreSQL advisory lock so concurrent replicas do not race; startup waits up to 60 s for the database. Without it, an in-memory store is used and `/app` says so. `DATABASE_URL` MUST never be logged or rendered.
+- **CSRF:** State-changing requests pass through Go's `http.CrossOriginProtection`, which rejects cross-site form posts with `403`.
+
+### 3.4 Showcase routes (`SH-01` … `SH-06`)
+The site shell around the tracker, from `sample-prompt.md`.
+
+#### `SH-01` — Landing Page (`GET /`)
 - Renders the Faculty PCB Showcase layout: navy header with the official university emblem, black faculty strip, PCB hero section, fake live console panel with scrolling status lines, a short introduction to the Istanbul Okan University Computer Engineering Department (localized in `tr` / `en`), and the disclaimer footer with the official university logo.
 
-### `FR-02` — AI Chat (`GET /chat`, `POST /chat`)
+#### `SH-02` — AI Chat (`GET /chat`, `POST /chat`)
 - Integrates with the VibeHub AI gateway when `VK_LLM_BASE_URL` / `VK_LLM_API_KEY` are injected. The request goes to `<base>/v1/chat/completions`, and the model MUST come from `VK_AVAILABLE_LLM_MODELS` when that list is set (`LLM_MODEL` is honoured only if allowed).
 - **Configured:** Validates non-empty bounded prompt input, forwards the request using `VK_LLM_*` with a bounded `context.Context` timeout, and renders the escaped response safely.
 - **Unconfigured:** When required `VK_LLM_*` variables are missing, the page MUST NOT crash; it renders cleanly with `"AI not configured"` and disables or guards chat submission.
 
-### `FR-03` — Contact Form (`GET /mail`, `POST /mail`)
+#### `SH-03` — Contact Form (`GET /mail`, `POST /mail`)
 - Provides a contact form sent through the VibeHub mail gateway (`POST $VK_MAIL_API_URL` with `Authorization: Bearer $VK_MAIL_TOKEN`) to the `CONTACT_EMAIL` inbox.
 - **Configured:** Validates sender name, email address, subject, and message body with bounded lengths, posts `{to, subject, text}` (no `from`; the gateway picks the sender) with a request timeout, and returns clear status feedback without leaking internal errors, the token, or the gateway address.
 - **Unconfigured:** When `VK_MAIL_API_URL`, `VK_MAIL_TOKEN` or `CONTACT_EMAIL` is missing, the page MUST NOT crash; it renders the contact form as disabled.
 
-### `FR-04` — Linked Components Control Panel (`GET /app`)
+#### `SH-04` — Linked Components Control Panel (`GET /app`)
 - Lists linked platform components detected solely by environment variable **presence** (non-empty value):
   - `DATABASE_URL`
   - `REDIS_URL`
@@ -61,7 +138,7 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
   - *(Optional integration presence such as `VK_LLM_*`, `VK_MAIL_*`, `VK_AUTH_*` MAY also be shown as configured / not configured.)*
 - **Zero Secret Disclosure:** Display only presence status (`Configured` / `Not configured`). NEVER render, partially mask, echo, or log secret values, URLs with credentials, or tokens.
 
-### `FR-05` — Optional SSO Authentication (`GET /login`, `GET /auth/callback`, `GET /logout`, `POST /logout`)
+#### `SH-05` — Optional SSO Authentication (`GET /login`, `GET /auth/callback`, `GET /logout`, `POST /logout`)
 - **Enabled:** Active **only** when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set, following the VibeHub login proxy protocol:
   - `/login` redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/login?return_to=<VK_APP_URL>/auth/callback?next=<page route>`; `next` is reduced to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`, `/tracker`; anything else becomes `/`), so the post-login redirect can never leave the site.
   - `/auth/callback` exchanges the one-time `?code=` at `…/token` and creates an HMAC-signed, HttpOnly, SameSite=Lax session cookie keyed on `user_key` (12-hour lifetime), then redirects to `next` without the code. A rejected code (400/410) restarts login; proxy failures answer 502.
@@ -71,40 +148,9 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
   - `SESSION_SECRET` (≥ 32 bytes) signs sessions so replicas share them; when unset, a random per-process key is used and a warning is logged.
 - **Disabled (First Deploy):** When either `VK_AUTH_URL` or `VK_AUTH_PATH` is unset, skip auth middleware entirely so initial deployment works without blocking access.
 
-### `FR-06` — Health & Readiness Probes (`GET /healthz`, `GET /readyz`)
+#### `SH-06` — Health & Readiness Probes (`GET /healthz`, `GET /readyz`)
 - `/healthz` MUST always return HTTP `200 OK`. `/readyz` MUST return `200 OK` when the service can answer, and `503 Service Unavailable` (`{"status":"unavailable"}`) when the tracker database does not answer a ping within 800 ms. Without `DATABASE_URL`, `/readyz` always returns `200`.
 - Both endpoints MUST be registered on the root mux **before** any authentication middleware so platform liveness and readiness probes always succeed regardless of SSO configuration.
-
-### `FR-07` — Requirements, Sprint & Test Tracker (`/tracker/...`, `/api/v1/projects/...`)
-The CENG413 term project tracker. Its features are being added milestone by milestone and will be renumbered to match the brief (FR-01…FR-24).
-- **Users:** Tracker users are the VibeHub login identities. `/auth/callback` records `user_key`, email and name; a failure to record does not block sign-in. The tracker stores no passwords. With SSO disabled, every visitor acts as the single local user `local`.
-- **Roles:** Each project member has exactly one role: project manager (`pm`), analyst (`analyst`) or QA (`qa`). Creating a project makes the creator its project manager. Every member may read everything in the project. Changes are allowed by role:
-
-  | Change | pm | analyst | qa |
-  |---|---|---|---|
-  | Edit, archive or restore the project; add, re-role or remove members | ✓ | | |
-  | Create, edit, archive or restore epics | ✓ | | |
-  | Create, edit, archive or restore requirements | ✓ | ✓ | |
-  | Test cases, steps, links and copies | ✓ | | ✓ |
-  | Sprints, their states and their requirements | ✓ | | |
-  | Start test runs and record step results | ✓ | | ✓ |
-
-- **Projects:** The manager edits the name (≤ 120 characters) and description (≤ 2000), and archives or restores the project. An archived project stays readable; every change answers `409` until it is restored.
-- **Members:** The manager adds a user who has signed in at least once, by email (case-insensitive) or `user_key`, with a role; changes a member's role; or removes a member. The last manager can be neither removed nor demoted.
-- **Epics:** The manager writes epics (title ≤ 120, description ≤ 2000, priority `critical`/`high`/`medium`/`low`), numbered per project `EP-01`, `EP-02`, …, and edits, archives or restores them. New requirements cannot be filed under an archived epic.
-- **Requirements:** Managers and analysts write functional requirements under an epic of the same project (title ≤ 200; description and acceptance criteria ≤ 4000 each; priority), numbered `REQ-01`, …, and edit, move between epics, archive or restore them. QA cannot archive a requirement (`403`). The list filters by epic, priority, derived status, text in code or title, and archived state; each requirement page shows its status and acceptance criteria.
-- **Requirement detail:** Each requirement page also lists the test cases linked to it, with each test's latest status, and the sprints it is planned into.
-- **Test cases:** Managers and QA write test cases (title ≤ 200; preconditions and test data ≤ 4000), numbered `TC-01`, …, and link each to any number of active requirements of the same project (a link to a requirement archived later is kept). A test case has ordered steps (action ≤ 2000 required, expected result ≤ 2000, at most 50 steps) that can be added, edited, deleted and moved up or down. A copy duplicates the steps and links under a new code with a chosen title (empty means the source title). Archiving a test case removes it from its requirements' status and blocks edits (`409`) until it is restored. The list filters by linked requirement, text in code or title, and archived state.
-- **Sprints:** The manager creates sprints (name ≤ 120, goal ≤ 2000), numbered `SP-01`, …, and adds or removes active requirements. A sprint moves only forward: planned → active → closed, recording the start and close times; asking for the state it already has changes nothing, so a repeated post is harmless. A project has at most one active sprint (`422` otherwise; PostgreSQL enforces it with a partial unique index). A closed sprint cannot change (`409`).
-- **Test runs:** Managers and QA start a run of an active test case that has at least one step. The run copies the steps, so later step edits never rewrite recorded results; runs are numbered per test case (`TC-01 #1`, `#2`, …). For each step QA records an outcome (`passed`, `failed`, or back to `not_run`) and a note (≤ 2000), stored with who recorded it and when. Only the newest run of a test case accepts results; older runs are read-only history (`409`).
-- **Derived status:** A run's status follows the course rules: any failed step fails it, all passed steps pass it, otherwise it has not run. A test case's status is its newest run's status. A requirement's status comes from the newest status of each active linked test case: any failed test fails it, all passed tests verify it, otherwise it waits for tests. Status is computed on every read, so a recorded result shows everywhere at once.
-- **Sprint board:** Each sprint has a board that groups its requirements into waiting, failed and verified columns; `/tracker/projects/{project}/board` opens the active sprint (or else the newest one). The page polls `GET /api/v1/projects/{project}/sprints/{sprint}/board` every 5 seconds and redraws the columns when anything changed, announcing moved requirements to screen readers. Without JavaScript the board still renders and updates on reload.
-- **History:** Each test case lists its runs newest first with who started them, when, step counts and status; each requirement lists the runs of its linked test cases as its verification history; each run shows every step's result, note, recorder and time.
-- **JSON API:** `GET /api/v1/projects/{project}/requirements` returns the filtered list (`{"requirements": [...]}`, never `null`); `DELETE /api/v1/projects/{project}/requirements/{requirement}` archives the requirement (`204`); `GET /api/v1/projects/{project}/sprints/{sprint}/board` returns the board (`{"sprint", "columns": [{"status", "label", "requirements"}], "total"}`, empty columns as `[]`). Errors are JSON `{"error": code, "message": text}` with the same statuses as the pages (`401`, `403`, `404`, `409`, `422`).
-- **Access:** Pages list and show only projects the user belongs to. A non-member or an unknown project id gets `404`; a role that may not perform an action gets `403`; an unauthenticated request with SSO on gets `401`.
-- **Validation:** Invalid input re-renders the page with `422`, the user's input, and a localized message next to the field. Successful form posts redirect with `303` (post/redirect/get).
-- **Storage:** With `DATABASE_URL` set, data lives in PostgreSQL via `pgx/v5` (`pgxpool`, at most 10 connections). Numbered SQL migrations are embedded in the binary and applied at startup inside a transaction each, under a PostgreSQL advisory lock so concurrent replicas do not race; startup waits up to 60 s for the database. Without it, an in-memory store is used and `/app` says so. `DATABASE_URL` MUST never be logged or rendered.
-- **CSRF:** State-changing requests pass through Go's `http.CrossOriginProtection`, which rejects cross-site form posts with `403`.
 
 ---
 

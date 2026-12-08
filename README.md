@@ -86,6 +86,22 @@ DATABASE_URL='postgres://postgres@localhost:5432/postgres?sslmode=disable' go ru
 
 Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://localhost:8080/?theme=dark> / <http://localhost:8080/?theme=light>). Stop the server with `Ctrl+C`.
 
+### Tracker Demo (Term Project)
+
+The tracker covers the brief's 24 required features (`FR-01` … `FR-24` in [REQUIREMENTS.md](./REQUIREMENTS.md#31-tracker-required-features-fr-01--fr-24)) plus roles and permissions. With login off you are the single local user and the project manager of every project you create, so one browser can walk the whole demo:
+
+1. Open <http://localhost:8080/tracker> and create a project.
+2. On the project page, add an epic (`EP-01`).
+3. Open **Requirements** and write a requirement under `EP-01` with acceptance criteria (`REQ-01`).
+4. Open **Tests**, write a test case linked to `REQ-01` (`TC-01`), and add two steps.
+5. Open **Sprints**, create a sprint (`SP-01`), add `REQ-01`, and start the sprint.
+6. Open **Board** in a second window: `REQ-01` waits for tests.
+7. On `TC-01`, start a run, mark step 1 passed and step 2 failed. Within 5 seconds `REQ-01` moves to **Failed** on the board; mark step 2 passed and it moves to **Verified**.
+
+With login on (VibeHub "Require authentication"), each person signs in once, then the project manager adds them by email as analyst or QA. Analysts write requirements; QA write and run tests; QA cannot archive a requirement (`403` on the page and on `DELETE /api/v1/projects/{project}/requirements/{requirement}`).
+
+On VibeHub, add a PostgreSQL component and link it to the service: VibeHub injects `DATABASE_URL`, and the app applies its migrations at startup. Without it the tracker runs on the in-memory store and loses its data on every restart.
+
 ### Preview in the Claude desktop app
 
 `.claude/launch.json` defines a `pcb-showcase` configuration (`go run ./cmd/server` on port `8080`) so the built-in browser pane can start and preview the app.
@@ -136,10 +152,25 @@ All runtime configuration is supplied via environment variables. Never commit `.
 | `REDIS_URL` | unset | Presence-only status shown on `/app` |
 | `RUSTFS_*` | unset | Presence-only status shown on `/app` |
 
+## AI Use Log
+
+The course allows AI assistants under four rules: explain every line, keep this log, no secrets in the chat or the repo, and AI code passes the same gate. Every change below went through the same gates as hand-written code: `go vet`, `go test -race -shuffle=on`, golangci-lint, govulncheck, PostgreSQL integration tests, a Docker probe check, then CI and CodeQL on GitHub and the VibeHub build scans. Keys and `.env*` files never entered the chat or the repository.
+
+| Date | Tool | Task | What we changed or decided | A mistake it made, and how it was caught |
+|---|---|---|---|---|
+| 2026-12-07 | Claude Code (Anthropic) | Showcase shell: Go server, TR/EN pages, chat, mail and login clients (`800606b` … `6e81320`) | Checked each integration against the VibeHub gateway contracts and rewrote login to the login proxy protocol (`147473f`) | The first login trusted `X-Forwarded-User` and any non-empty session cookie, so anyone could skip sign-in. Found by comparing with the VibeHub login contract. |
+| 2026-12-07 | Claude Code | Dockerfile, CI, CodeQL, Dependabot (`64b646b`, `4f9313d`) | Dedicated `nonroot` user and group; CI now fails if the container runs with uid or gid `0` | `USER 65532` alone left the process in the root group. Found while checking `docker exec … id`. |
+| 2026-12-07 | Claude Code | Login redirect hardening (`55b4f0a`, `327aa1e`) | Replaced the path check with a fixed allowlist of page routes | The return-path check let `/<TAB>/evil.example` through, an open redirect. Caught by CodeQL. |
+| 2026-12-08 | Claude Code | VibeHub build fixes (`8b34ae8`, `5e5bb8b`) | Test fixtures built at run time; `apk upgrade` in the runtime stage | Test files held 32-character hex literals that the VibeHub secret scan flagged as API keys. Caught by the VibeHub build. |
+| 2026-12-08 | Claude Code | Tracker foundation: domain, status rules, memory and PostgreSQL stores, migrations (`bdd4d52`, `8ca2fa1`) | We chose `pgx` as the one new dependency, the scope (24 required features plus roles) and VibeHub login as the user source | Inner `err` variables shadowed outer ones. Caught by govet in CI. |
+| 2026-12-08 | Claude Code | Projects, epics, requirements, members, test cases, steps, sprints (`01cd6c3`, `dca507c`) | Asked for every gate per milestone before each push; checked the board scope against the brief, not `sample-prompt.md` | The demo test posted the member form field as `member` instead of `user`. Caught by the failing test. |
+| 2026-12-08 | Claude Code | Test runs, derived status, live board, history (`8577d7f`) | Kept polling (5 s) instead of server push so the app stays stateless | The run page showed the run's starter as the person who recorded each step, and showed the raw key `local` instead of the local user's name. Caught in a browser check of the demo path; a regression test now covers the name. |
+| 2026-12-08 | Claude Code | Requirement renumbering (`FR-01` … `FR-24`, showcase `SH-nn`), README run steps and this log | Reviewed the feature split per block against the brief | — |
+
 ## Documentation
 
 - [WEB-TOUR.md](./WEB-TOUR.md) — Screenshot tour of every page
-- [REQUIREMENTS.md](./REQUIREMENTS.md) — Functional, UI, security, and platform requirements
+- [REQUIREMENTS.md](./REQUIREMENTS.md) — Tracker features `FR-01` … `FR-24`, showcase routes `SH-nn`, UI, security, and platform requirements
 - [AGENTS.md](./AGENTS.md) — Go coding standards and AI engineering rules
 - [PRODUCT.md](./PRODUCT.md) — Product feature summary
 - [docs/architecture.md](./docs/architecture.md) — Layered architecture and security boundaries
