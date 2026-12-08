@@ -55,7 +55,9 @@ func buildTestRouterWithLogger(t *testing.T, authCfg config.Auth, logger *slog.L
 	return router
 }
 
-const testSessionSecret = "0123456789abcdef0123456789abcdef"
+// testSessionSecret is built at run time rather than written as a literal so
+// source credential scanners do not mistake the fixture for a real key.
+var testSessionSecret = strings.Repeat("s", config.MinSessionSecretBytes)
 
 func ssoConfig() config.Auth {
 	return config.Auth{

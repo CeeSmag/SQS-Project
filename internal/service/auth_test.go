@@ -16,10 +16,11 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
 )
 
-const (
-	testSessionSecret = "0123456789abcdef0123456789abcdef"
-	testUserKey       = "idp-1:alice"
-)
+const testUserKey = "idp-1:alice"
+
+// testSessionSecret is built at run time rather than written as a literal so
+// source credential scanners do not mistake the fixture for a real key.
+var testSessionSecret = strings.Repeat("s", config.MinSessionSecretBytes)
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
