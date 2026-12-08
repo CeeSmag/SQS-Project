@@ -134,6 +134,10 @@ func New(deps Deps) (*Handler, error) {
 		"tracker_epic.html",
 		"tracker_requirements.html",
 		"tracker_requirement.html",
+		"tracker_testcases.html",
+		"tracker_testcase.html",
+		"tracker_sprints.html",
+		"tracker_sprint.html",
 	}
 
 	compiled := make(map[string]*template.Template, len(pages))

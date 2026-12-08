@@ -1,0 +1,99 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="stack">
+      <article class="panel">
+        <p class="eyebrow-code">{{.Sprint.Code}}</p>
+        <h2 class="panel-title">{{.Sprint.Name}}</h2>
+        <p class="badge-row">
+          <span class="sprint-state sprint-{{.Sprint.State.Code}}">{{.T.Tracker.SprintStateName .Sprint.State.Code}}</span>
+        </p>
+        <h3 class="form-title">{{.T.Tracker.GoalLabel}}</h3>
+        {{with .Sprint.Goal}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoGoal}}</p>{{end}}
+        {{with .Sprint.StartedAt}}<p class="meta-line">{{$.T.Tracker.StartedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04"}}</time></p>{{end}}
+        {{with .Sprint.ClosedAt}}<p class="meta-line">{{$.T.Tracker.ClosedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04"}}</time></p>{{end}}
+        {{with .Form.Error "state" "state"}}<p class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.}}</span></p>{{end}}
+      </article>
+
+      <section class="panel" aria-labelledby="scope-title">
+        <h2 id="scope-title" class="panel-title">{{.T.Tracker.SprintScopeHeading}}</h2>
+        {{if .Sprint.Requirements}}
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">{{.T.Tracker.ColCode}}</th>
+                <th scope="col">{{.T.Tracker.ColTitle}}</th>
+                <th scope="col">{{.T.Tracker.ColPriority}}</th>
+                <th scope="col">{{.T.Tracker.ColStatus}}</th>
+                {{if .CanChange}}<th scope="col"><span class="visually-hidden">{{.T.Tracker.RemoveButton}}</span></th>{{end}}
+              </tr>
+            </thead>
+            <tbody>
+              {{range .Sprint.Requirements}}
+              <tr>
+                <td class="code">{{.Code}}</td>
+                <th scope="row"><a href="/tracker/projects/{{$.Project.ID}}/requirements/{{.ID}}">{{.Title}}</a></th>
+                <td><span class="priority-badge priority-{{.Priority.Code}}">{{$.T.Tracker.PriorityName .Priority.Code}}</span></td>
+                <td><span class="req-status req-{{.Status.Code}}">{{$.T.Tracker.StatusName .Status.Code}}</span></td>
+                {{if $.CanChange}}
+                <td>
+                  <form method="POST" action="/tracker/projects/{{$.Project.ID}}/sprints/{{$.Sprint.ID}}/requirements/{{.ID}}/remove">
+                    <button class="btn btn-quiet btn-sm" type="submit" aria-label="{{$.T.Tracker.RemoveButton}}: {{.Code}}">{{$.T.Tracker.RemoveButton}}</button>
+                  </form>
+                </td>
+                {{end}}
+              </tr>
+              {{end}}
+            </tbody>
+          </table>
+        </div>
+        {{else}}
+        <p class="empty-note">{{.T.Tracker.NoSprintRequirements}}</p>
+        {{end}}
+
+        {{if .CanChange}}
+        <form class="form-split form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/requirements">
+          <h3 class="form-title">{{.T.Tracker.AddToSprint}}</h3>
+          {{if .Candidates}}
+          <div class="field">
+            <label for="scope-requirement">{{.T.Tracker.RequirementLabel}}</label>
+            <select id="scope-requirement" name="requirement" required
+              {{with .Form.Error "scope" "requirement"}}aria-invalid="true" aria-describedby="scope-requirement-error"{{end}}>
+              {{range .Candidates}}<option value="{{.ID}}">{{.Code}} {{.Title}}</option>{{end}}
+            </select>
+            {{with .Form.Error "scope" "requirement"}}<div id="scope-requirement-error" class="field-error" role="alert">{{.}}</div>{{end}}
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-sm" type="submit">{{.T.Tracker.AddToSprintButton}}</button>
+          </div>
+          {{else}}
+          <p class="empty-note">{{.T.Tracker.NoSprintCandidates}}</p>
+          {{end}}
+        </form>
+        {{end}}
+      </section>
+    </div>
+
+    {{if .Can.ManageSprints}}
+    <aside class="panel panel-muted">
+      {{if .CanChange}}
+      <h2 class="panel-title">{{.T.Tracker.EditSprint}}</h2>
+      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}">
+        {{template "sprint-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+        </div>
+      </form>
+      <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/{{if eq .Sprint.State.Code "planned"}}start{{else}}close{{end}}">
+        <button class="btn btn-sm" type="submit">{{if eq .Sprint.State.Code "planned"}}{{.T.Tracker.StartSprint}}{{else}}{{.T.Tracker.CloseSprint}}{{end}}</button>
+      </form>
+      {{else}}
+      <p class="empty-note">{{.T.Tracker.ClosedSprintNote}}</p>
+      {{end}}
+    </aside>
+    {{end}}
+  </div>
+</section>
+{{end}}

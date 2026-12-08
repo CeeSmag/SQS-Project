@@ -38,15 +38,20 @@ var (
 	// ErrArchived means the project or record is archived and read-only until
 	// a manager restores it. HTTP handlers answer 409.
 	ErrArchived = errors.New("tracker: archived")
+	// ErrClosed means the sprint is closed and can no longer change. HTTP
+	// handlers answer 409.
+	ErrClosed = errors.New("tracker: sprint closed")
 )
 
 // Validation failure reasons carried by ValidationError.
 const (
-	ReasonRequired    = "required"
-	ReasonTooLong     = "too_long"
-	ReasonInvalid     = "invalid"
-	ReasonUnknownUser = "unknown_user"
-	ReasonLastManager = "last_manager"
+	ReasonRequired     = "required"
+	ReasonTooLong      = "too_long"
+	ReasonInvalid      = "invalid"
+	ReasonUnknownUser  = "unknown_user"
+	ReasonLastManager  = "last_manager"
+	ReasonTooMany      = "too_many"
+	ReasonActiveExists = "active_exists"
 )
 
 // ValidationError reports one invalid input field. Reason is a stable code

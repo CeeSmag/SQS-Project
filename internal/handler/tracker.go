@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,6 +19,8 @@ const trackerPath = "/tracker"
 const (
 	tabOverview     = "overview"
 	tabRequirements = "requirements"
+	tabTests        = "tests"
+	tabSprints      = "sprints"
 )
 
 // formState carries the values and field errors of the forms on one page,
@@ -54,6 +57,12 @@ func (f formState) Value(form, field string) string {
 // Error returns the error message of a field of a form, or "".
 func (f formState) Error(form, field string) string {
 	return f.errors[form][field]
+}
+
+// Has reports whether a multi-value field, such as a set of checkboxes,
+// holds value. Multiple values are stored comma-separated.
+func (f formState) Has(form, field, value string) bool {
+	return slices.Contains(strings.Split(f.values[form][field], ","), value)
 }
 
 // Failed reports whether a form was rejected, so its errors are shown and
@@ -146,6 +155,29 @@ func (h *Handler) RegisterTrackerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+project+"/requirements/{requirement}", h.TrackerUpdateRequirement)
 	mux.HandleFunc("POST "+project+"/requirements/{requirement}/archive", h.TrackerArchiveRequirement)
 	mux.HandleFunc("POST "+project+"/requirements/{requirement}/restore", h.TrackerArchiveRequirement)
+
+	const test = project + "/tests/{test}"
+	mux.HandleFunc("GET "+project+"/tests", h.TrackerTestCases)
+	mux.HandleFunc("POST "+project+"/tests", h.TrackerCreateTestCase)
+	mux.HandleFunc("GET "+test, h.TrackerTestCase)
+	mux.HandleFunc("POST "+test, h.TrackerUpdateTestCase)
+	mux.HandleFunc("POST "+test+"/archive", h.TrackerArchiveTestCase)
+	mux.HandleFunc("POST "+test+"/restore", h.TrackerArchiveTestCase)
+	mux.HandleFunc("POST "+test+"/copy", h.TrackerCopyTestCase)
+	mux.HandleFunc("POST "+test+"/steps", h.TrackerAddStep)
+	for _, action := range []string{"", "/delete", "/up", "/down"} {
+		mux.HandleFunc("POST "+test+"/steps/{position}"+action, h.TrackerChangeStep)
+	}
+
+	const sprint = project + "/sprints/{sprint}"
+	mux.HandleFunc("GET "+project+"/sprints", h.TrackerSprints)
+	mux.HandleFunc("POST "+project+"/sprints", h.TrackerCreateSprint)
+	mux.HandleFunc("GET "+sprint, h.TrackerSprint)
+	mux.HandleFunc("POST "+sprint, h.TrackerUpdateSprint)
+	mux.HandleFunc("POST "+sprint+"/start", h.TrackerSprintState)
+	mux.HandleFunc("POST "+sprint+"/close", h.TrackerSprintState)
+	mux.HandleFunc("POST "+sprint+"/requirements", h.TrackerAddToSprint)
+	mux.HandleFunc("POST "+sprint+"/requirements/{requirement}/remove", h.TrackerRemoveFromSprint)
 
 	const api = "/api/v1/projects/{project}"
 	mux.HandleFunc("GET "+api+"/requirements", h.APIRequirements)
@@ -455,8 +487,8 @@ func (h *Handler) formFailed(
 	lang, _ := i18n.Resolve(r)
 	state := newFormState()
 	values := make(map[string]string, len(r.PostForm))
-	for key := range r.PostForm {
-		values[key] = r.PostForm.Get(key)
+	for key, posted := range r.PostForm {
+		values[key] = strings.Join(posted, ",")
 	}
 	state.set(form, values)
 	state.errors[form] = map[string]string{
@@ -486,6 +518,8 @@ func trackerStatus(text i18n.TrackerText, err error) (int, string) {
 		return http.StatusForbidden, text.ErrForbidden
 	case errors.Is(err, tracker.ErrArchived):
 		return http.StatusConflict, text.ErrArchived
+	case errors.Is(err, tracker.ErrClosed):
+		return http.StatusConflict, text.ErrClosed
 	default:
 		if verr, ok := errors.AsType[*tracker.ValidationError](err); ok {
 			return http.StatusUnprocessableEntity, validationMessage(text, verr)
@@ -504,6 +538,10 @@ func validationMessage(text i18n.TrackerText, verr *tracker.ValidationError) str
 		return text.ErrUnknownUser
 	case tracker.ReasonLastManager:
 		return text.ErrLastManager
+	case tracker.ReasonTooMany:
+		return text.ErrTooMany
+	case tracker.ReasonActiveExists:
+		return text.ErrActiveExists
 	default:
 		return text.ErrRequired
 	}
@@ -514,6 +552,8 @@ func projectTabs(text i18n.TrackerText, projectID int64, active string) []tabLin
 	return []tabLink{
 		{Href: base, Label: text.TabOverview, IsActive: active == tabOverview},
 		{Href: base + "/requirements", Label: text.TabRequirements, IsActive: active == tabRequirements},
+		{Href: base + "/tests", Label: text.TabTests, IsActive: active == tabTests},
+		{Href: base + "/sprints", Label: text.TabSprints, IsActive: active == tabSprints},
 	}
 }
 

@@ -16,6 +16,36 @@
         {{with .Item.Description}}<p class="text-block">{{.}}</p>{{end}}
         <h3 class="form-title">{{.T.Tracker.CriteriaLabel}}</h3>
         {{with .Item.AcceptanceCriteria}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoCriteria}}</p>{{end}}
+        <h3 class="form-title">{{.T.Tracker.LinkedTestsHeading}}</h3>
+        {{if .Item.Tests}}
+        <ul class="item-list" role="list">
+          {{range .Item.Tests}}
+          <li>
+            <a class="code" href="/tracker/projects/{{$.Project.ID}}/tests/{{.ID}}">{{.Code}}</a>
+            <span>{{.Title}}</span>
+            <span class="test-status test-{{.Status.Code}}">{{$.T.Tracker.TestStatusName .Status.Code}}</span>
+            {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
+          </li>
+          {{end}}
+        </ul>
+        {{else}}
+        <p class="empty-note">{{.T.Tracker.NoLinkedTests}}</p>
+        {{end}}
+        {{if .Can.EditTests}}<p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/tests?requirement={{.Item.ID}}">{{.T.Tracker.NewTest}} →</a></p>{{end}}
+        <h3 class="form-title">{{.T.Tracker.InSprintsHeading}}</h3>
+        {{if .Item.Sprints}}
+        <ul class="item-list" role="list">
+          {{range .Item.Sprints}}
+          <li>
+            <a class="code" href="/tracker/projects/{{$.Project.ID}}/sprints/{{.ID}}">{{.Code}}</a>
+            <span>{{.Name}}</span>
+            <span class="sprint-state sprint-{{.State.Code}}">{{$.T.Tracker.SprintStateName .State.Code}}</span>
+          </li>
+          {{end}}
+        </ul>
+        {{else}}
+        <p class="empty-note">{{.T.Tracker.NotInSprint}}</p>
+        {{end}}
         <p class="meta-line">{{.T.Tracker.UpdatedLabel}} <time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Item.UpdatedAt.Format "2006-01-02 15:04"}}</time></p>
       </article>
     </div>

@@ -1,0 +1,147 @@
+{{define "content"}}
+{{template "project-header" .}}
+{{$editable := and .Can.EditTests (not .Item.IsArchived)}}
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="stack">
+      <article class="panel">
+        <p class="eyebrow-code">{{.Item.Code}}</p>
+        <h2 class="panel-title">{{.Item.Title}}</h2>
+        <p class="badge-row">
+          <span class="test-status test-{{.Item.Status.Code}}">{{.T.Tracker.TestStatusName .Item.Status.Code}}</span>
+          {{if .Item.IsArchived}}<span class="tag">{{.T.Tracker.Archived}}</span>{{end}}
+        </p>
+        <h3 class="form-title">{{.T.Tracker.TestDescriptionLabel}}</h3>
+        {{with .Item.Description}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoDescription}}</p>{{end}}
+        <h3 class="form-title">{{.T.Tracker.LinkedRequirements}}</h3>
+        {{if .Item.Requirements}}
+        <ul class="item-list" role="list">
+          {{range .Item.Requirements}}
+          <li>
+            <a class="code" href="/tracker/projects/{{$.Project.ID}}/requirements/{{.ID}}">{{.Code}}</a>
+            <span>{{.Title}}</span>
+            {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
+          </li>
+          {{end}}
+        </ul>
+        {{else}}
+        <p class="empty-note">{{.T.Tracker.NoLinkedRequirements}}</p>
+        {{end}}
+        <p class="meta-line">{{.T.Tracker.UpdatedLabel}} <time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Item.UpdatedAt.Format "2006-01-02 15:04"}}</time></p>
+      </article>
+
+      <section class="panel" id="steps" aria-labelledby="steps-title">
+        <h2 id="steps-title" class="panel-title">{{.T.Tracker.StepsHeading}}</h2>
+        {{if .Item.Steps}}
+        <ol class="step-list" role="list">
+          {{range $i, $step := .Item.Steps}}
+          {{$key := printf "step-%d" $step.Position}}
+          <li class="step">
+            <span class="step-number" aria-hidden="true">{{$step.Position}}</span>
+            <div class="step-body">
+              <p><span class="visually-hidden">{{$.T.Tracker.ActionLabel}}: </span>{{$step.Action}}</p>
+              {{with $step.Expected}}<p class="step-expected"><strong>{{$.T.Tracker.ExpectedLabel}}:</strong> {{.}}</p>{{end}}
+              {{if $editable}}
+              <div class="step-tools">
+                <details class="step-edit"{{if $.Form.Failed $key}} open{{end}}>
+                  <summary>{{$.T.Tracker.EditStep}}</summary>
+                  <form class="form-grid" method="POST" action="/tracker/projects/{{$.Project.ID}}/tests/{{$.Item.ID}}/steps/{{$step.Position}}">
+                    <div class="field">
+                      <label for="step-{{$step.Position}}-action">{{$.T.Tracker.ActionLabel}}</label>
+                      <textarea id="step-{{$step.Position}}-action" name="action" rows="2" maxlength="2000" required
+                        {{with $.Form.Error $key "action"}}aria-invalid="true" aria-describedby="step-{{$step.Position}}-action-error"{{end}}>{{$.Form.Value $key "action"}}</textarea>
+                      {{with $.Form.Error $key "action"}}<div id="step-{{$step.Position}}-action-error" class="field-error" role="alert">{{.}}</div>{{end}}
+                    </div>
+                    <div class="field">
+                      <label for="step-{{$step.Position}}-expected">{{$.T.Tracker.ExpectedLabel}}</label>
+                      <textarea id="step-{{$step.Position}}-expected" name="expected" rows="2" maxlength="2000"
+                        {{with $.Form.Error $key "expected"}}aria-invalid="true" aria-describedby="step-{{$step.Position}}-expected-error"{{end}}>{{$.Form.Value $key "expected"}}</textarea>
+                      {{with $.Form.Error $key "expected"}}<div id="step-{{$step.Position}}-expected-error" class="field-error" role="alert">{{.}}</div>{{end}}
+                    </div>
+                    <div class="form-actions">
+                      <button class="btn btn-sm" type="submit">{{$.T.Tracker.SaveButton}}</button>
+                    </div>
+                  </form>
+                </details>
+                {{if gt $step.Position 1}}
+                <form method="POST" action="/tracker/projects/{{$.Project.ID}}/tests/{{$.Item.ID}}/steps/{{$step.Position}}/up">
+                  <button class="btn btn-quiet btn-sm" type="submit" aria-label="{{$.T.Tracker.MoveUp}}: {{$step.Position}}">↑</button>
+                </form>
+                {{end}}
+                {{if lt $step.Position (len $.Item.Steps)}}
+                <form method="POST" action="/tracker/projects/{{$.Project.ID}}/tests/{{$.Item.ID}}/steps/{{$step.Position}}/down">
+                  <button class="btn btn-quiet btn-sm" type="submit" aria-label="{{$.T.Tracker.MoveDown}}: {{$step.Position}}">↓</button>
+                </form>
+                {{end}}
+                <form method="POST" action="/tracker/projects/{{$.Project.ID}}/tests/{{$.Item.ID}}/steps/{{$step.Position}}/delete">
+                  <button class="btn btn-danger btn-sm" type="submit" aria-label="{{$.T.Tracker.DeleteStep}}: {{$step.Position}}">{{$.T.Tracker.RemoveButton}}</button>
+                </form>
+              </div>
+              {{end}}
+            </div>
+          </li>
+          {{end}}
+        </ol>
+        {{else}}
+        <p class="empty-note">{{.T.Tracker.NoSteps}}</p>
+        {{end}}
+
+        {{if $editable}}
+        <details class="disclosure"{{if or (.Form.Failed "newstep") (not .Item.Steps)}} open{{end}}>
+          <summary>{{template "icon" "spark"}}<span>{{.T.Tracker.AddStep}}</span></summary>
+          <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/tests/{{.Item.ID}}/steps">
+            <div class="field">
+              <label for="newstep-action">{{.T.Tracker.ActionLabel}}</label>
+              <textarea id="newstep-action" name="action" rows="2" maxlength="2000" required
+                {{with .Form.Error "newstep" "action"}}aria-invalid="true" aria-describedby="newstep-action-error"{{end}}>{{.Form.Value "newstep" "action"}}</textarea>
+              {{with .Form.Error "newstep" "action"}}<div id="newstep-action-error" class="field-error" role="alert">{{.}}</div>{{end}}
+            </div>
+            <div class="field">
+              <label for="newstep-expected">{{.T.Tracker.ExpectedLabel}}</label>
+              <textarea id="newstep-expected" name="expected" rows="2" maxlength="2000"
+                {{with .Form.Error "newstep" "expected"}}aria-invalid="true" aria-describedby="newstep-expected-error"{{end}}>{{.Form.Value "newstep" "expected"}}</textarea>
+              {{with .Form.Error "newstep" "expected"}}<div id="newstep-expected-error" class="field-error" role="alert">{{.}}</div>{{end}}
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.AddStepButton}}</span></button>
+            </div>
+          </form>
+        </details>
+        {{end}}
+      </section>
+    </div>
+
+    {{if .Can.EditTests}}
+    <aside class="panel panel-muted">
+      {{if not .Item.IsArchived}}
+      <h2 class="panel-title">{{.T.Tracker.EditTest}}</h2>
+      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/tests/{{.Item.ID}}">
+        {{template "testcase-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+        </div>
+      </form>
+      <form class="form-split form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/tests/{{.Item.ID}}/copy">
+        <h3 class="form-title">{{.T.Tracker.CopyHeading}}</h3>
+        <div class="field">
+          <label for="copy-title">{{.T.Tracker.CopyTitleLabel}}</label>
+          <input id="copy-title" name="title" type="text" maxlength="200" value="{{.Item.Title}}" aria-describedby="copy-hint">
+          <div id="copy-hint" class="field-hint">{{.T.Tracker.CopyHint}}</div>
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-quiet btn-sm" type="submit">{{.T.Tracker.CopyButton}}</button>
+        </div>
+      </form>
+      <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/tests/{{.Item.ID}}/archive">
+        <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ArchiveButton}}</button>
+      </form>
+      {{else}}
+      <form method="POST" action="/tracker/projects/{{.Project.ID}}/tests/{{.Item.ID}}/restore">
+        <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
+      </form>
+      {{end}}
+    </aside>
+    {{end}}
+  </div>
+</section>
+{{end}}

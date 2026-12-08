@@ -1,0 +1,77 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="panel">
+      <h2 class="panel-title">{{.T.Tracker.TestsHeading}}</h2>
+      <form class="filter-bar" method="GET" action="/tracker/projects/{{.Project.ID}}/tests" role="search">
+        <div class="field">
+          <label for="filter-q">{{.T.Tracker.SearchLabel}}</label>
+          <input id="filter-q" name="q" type="search" maxlength="200" value="{{.Filter.Query}}">
+        </div>
+        <div class="field">
+          <label for="filter-requirement">{{.T.Tracker.RequirementLabel}}</label>
+          <select id="filter-requirement" name="requirement">
+            <option value="">{{.T.Tracker.AnyOption}}</option>
+            {{range .Requirements}}<option value="{{.ID}}"{{if eq .ID $.Filter.RequirementID}} selected{{end}}>{{.Code}} {{.Title}}</option>{{end}}
+          </select>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="archived" value="1"{{if .Filter.Archived}} checked{{end}}>
+          <span>{{.T.Tracker.ShowArchived}}</span>
+        </label>
+        <div class="filter-actions">
+          <button class="btn btn-sm" type="submit">{{.T.Tracker.FilterButton}}</button>
+          {{if .Filter.IsFiltered}}<a class="btn btn-quiet btn-sm" href="/tracker/projects/{{.Project.ID}}/tests">{{.T.Tracker.ClearFilter}}</a>{{end}}
+        </div>
+      </form>
+
+      {{if .Items}}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.T.Tracker.ColCode}}</th>
+              <th scope="col">{{.T.Tracker.ColTitle}}</th>
+              <th scope="col">{{.T.Tracker.ColRequirements}}</th>
+              <th scope="col">{{.T.Tracker.ColSteps}}</th>
+              <th scope="col">{{.T.Tracker.ColStatus}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Items}}
+            <tr{{if .IsArchived}} class="is-archived"{{end}}>
+              <td class="code">{{.Code}}</td>
+              <th scope="row">
+                <a href="/tracker/projects/{{$.Project.ID}}/tests/{{.ID}}">{{.Title}}</a>
+                {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
+              </th>
+              <td>{{range $i, $r := .Requirements}}{{if $i}}, {{end}}<a class="code" href="/tracker/projects/{{$.Project.ID}}/requirements/{{$r.ID}}">{{$r.Code}}</a>{{else}}—{{end}}</td>
+              <td>{{.StepCount}}</td>
+              <td><span class="test-status test-{{.Status.Code}}">{{$.T.Tracker.TestStatusName .Status.Code}}</span></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else if .Filter.IsFiltered}}
+      <p class="empty-note">{{.T.Tracker.NoTestMatches}}</p>
+      {{else}}
+      <p class="empty-note">{{.T.Tracker.NoTests}}</p>
+      {{end}}
+    </div>
+
+    {{if .Can.EditTests}}
+    <aside class="panel panel-muted" aria-labelledby="new-test-title">
+      <h2 id="new-test-title" class="panel-title">{{.T.Tracker.NewTest}}</h2>
+      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/tests">
+        {{template "testcase-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateTestButton}}</span></button>
+        </div>
+      </form>
+    </aside>
+    {{end}}
+  </div>
+</section>
+{{end}}

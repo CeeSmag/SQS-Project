@@ -69,3 +69,50 @@
   {{with .Form.Error "requirement" "acceptance_criteria"}}<div id="req-criteria-error" class="field-error" role="alert">{{.}}</div>{{end}}
 </div>
 {{end}}
+
+{{/* Fields of the test case create and edit forms. Needs .Form and
+     .RequirementChoices. Ids use a fixed "tc-" prefix, so render it once per
+     page. */}}
+{{define "testcase-fields"}}
+<div class="field">
+  <label for="tc-title">{{.T.Tracker.TitleLabel}}</label>
+  <input id="tc-title" name="title" type="text" maxlength="200" required value="{{.Form.Value "testcase" "title"}}"
+    {{with .Form.Error "testcase" "title"}}aria-invalid="true" aria-describedby="tc-title-error"{{end}}>
+  {{with .Form.Error "testcase" "title"}}<div id="tc-title-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+<div class="field">
+  <label for="tc-description">{{.T.Tracker.TestDescriptionLabel}}</label>
+  <textarea id="tc-description" name="description" rows="3" maxlength="4000" aria-describedby="tc-description-hint{{with .Form.Error "testcase" "description"}} tc-description-error{{end}}"
+    {{with .Form.Error "testcase" "description"}}aria-invalid="true"{{end}}>{{.Form.Value "testcase" "description"}}</textarea>
+  <div id="tc-description-hint" class="field-hint">{{.T.Tracker.TestDescriptionHint}}</div>
+  {{with .Form.Error "testcase" "description"}}<div id="tc-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+<fieldset class="check-list"{{with .Form.Error "testcase" "requirements"}} aria-describedby="tc-requirements-error"{{end}}>
+  <legend>{{.T.Tracker.LinkedRequirements}}</legend>
+  {{range .RequirementChoices}}
+  <label class="check">
+    <input type="checkbox" name="requirements" value="{{.ID}}"{{if $.Form.Has "testcase" "requirements" (printf "%d" .ID)}} checked{{end}}>
+    <span><span class="code">{{.Code}}</span> {{.Title}}{{if .IsArchived}} <span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}</span>
+  </label>
+  {{else}}
+  <p class="empty-note">{{.T.Tracker.NoRequirementChoices}}</p>
+  {{end}}
+  {{with .Form.Error "testcase" "requirements"}}<div id="tc-requirements-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</fieldset>
+{{end}}
+
+{{/* Name and goal fields of the sprint forms. */}}
+{{define "sprint-fields"}}
+<div class="field">
+  <label for="sprint-name">{{.T.Tracker.SprintNameLabel}}</label>
+  <input id="sprint-name" name="name" type="text" maxlength="120" required value="{{.Form.Value "sprint" "name"}}"
+    {{with .Form.Error "sprint" "name"}}aria-invalid="true" aria-describedby="sprint-name-error"{{end}}>
+  {{with .Form.Error "sprint" "name"}}<div id="sprint-name-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+<div class="field">
+  <label for="sprint-goal">{{.T.Tracker.GoalLabel}}</label>
+  <textarea id="sprint-goal" name="goal" rows="3" maxlength="2000"
+    {{with .Form.Error "sprint" "goal"}}aria-invalid="true" aria-describedby="sprint-goal-error"{{end}}>{{.Form.Value "sprint" "goal"}}</textarea>
+  {{with .Form.Error "sprint" "goal"}}<div id="sprint-goal-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+{{end}}

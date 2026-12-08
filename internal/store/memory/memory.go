@@ -34,6 +34,11 @@ type Store struct {
 	memberships  map[membershipKey]tracker.Role
 	epics        map[int64]tracker.Epic
 	requirements map[int64]tracker.Requirement
+	testCases    map[int64]tracker.TestCase
+	steps        map[int64][]tracker.TestStep
+	links        map[tracker.Link]struct{}
+	sprints      map[int64]tracker.Sprint
+	sprintItems  map[tracker.SprintItem]struct{}
 }
 
 // New returns an empty Store.
@@ -46,6 +51,11 @@ func New() *Store {
 		memberships:  make(map[membershipKey]tracker.Role),
 		epics:        make(map[int64]tracker.Epic),
 		requirements: make(map[int64]tracker.Requirement),
+		testCases:    make(map[int64]tracker.TestCase),
+		steps:        make(map[int64][]tracker.TestStep),
+		links:        make(map[tracker.Link]struct{}),
+		sprints:      make(map[int64]tracker.Sprint),
+		sprintItems:  make(map[tracker.SprintItem]struct{}),
 	}
 }
 

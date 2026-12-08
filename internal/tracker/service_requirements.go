@@ -25,9 +25,12 @@ type RequirementItem struct {
 	TestCount int
 }
 
-// RequirementDetail is one requirement with its epic and derived status.
+// RequirementDetail is one requirement with its epic, derived status, the
+// test cases linked to it and the sprints it is planned into.
 type RequirementDetail struct {
 	RequirementItem
+	Tests   []TestCaseItem
+	Sprints []Sprint
 }
 
 // Epics lists the project's epics by code, archived ones included.
@@ -153,7 +156,22 @@ func (s *Service) Requirement(ctx context.Context, actor Actor, projectID, requi
 	if i < 0 {
 		return RequirementDetail{}, ErrNotFound
 	}
-	return RequirementDetail{RequirementItem: items[i]}, nil
+
+	tests, err := s.testCaseItems(ctx, projectID)
+	if err != nil {
+		return RequirementDetail{}, err
+	}
+	linked := make([]TestCaseItem, 0)
+	for _, tc := range tests {
+		if slices.ContainsFunc(tc.Requirements, func(r Requirement) bool { return r.ID == requirementID }) {
+			linked = append(linked, tc)
+		}
+	}
+	sprints, err := s.sprintsOf(ctx, projectID, requirementID)
+	if err != nil {
+		return RequirementDetail{}, err
+	}
+	return RequirementDetail{RequirementItem: items[i], Tests: linked, Sprints: sprints}, nil
 }
 
 // CreateRequirement writes a requirement under an active epic of the project.
@@ -252,6 +270,10 @@ func (s *Service) requirementItems(ctx context.Context, projectID int64) ([]Requ
 	if err != nil {
 		return nil, fmt.Errorf("listing epics of project %d: %w", projectID, err)
 	}
+	states, err := s.requirementStates(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
 
 	items := make([]RequirementItem, 0, len(requirements))
 	for _, requirement := range requirements {
@@ -259,10 +281,15 @@ func (s *Service) requirementItems(ctx context.Context, projectID int64) ([]Requ
 		if err != nil {
 			return nil, fmt.Errorf("requirement %d has no epic %d: %w", requirement.ID, requirement.EpicID, err)
 		}
+		state, tested := states[requirement.ID]
+		if !tested {
+			state.Status = RequirementWaiting
+		}
 		items = append(items, RequirementItem{
 			Requirement: requirement,
 			Epic:        epic,
-			Status:      RequirementWaiting,
+			Status:      state.Status,
+			TestCount:   state.TestCount,
 		})
 	}
 	slices.SortFunc(items, func(a, b RequirementItem) int { return cmp.Compare(a.Seq, b.Seq) })

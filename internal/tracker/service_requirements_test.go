@@ -174,6 +174,37 @@ func TestService_Requirements(t *testing.T) {
 	assertIs(t, err, tracker.ErrNotFound)
 }
 
+func TestService_Requirement(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ctx := t.Context()
+
+	epic := f.epic("Login")
+	requirement := f.requirement(epic.ID, "Sign in", tracker.PriorityHigh)
+	other := f.requirement(epic.ID, "Sign out", tracker.PriorityLow)
+	linked := f.testCase("Valid login", requirement.ID)
+	f.testCase("Logout", other.ID)
+	sprint := f.sprint("Sprint 1")
+	f.must(f.svc.AddToSprint(ctx, ada, f.project.ID, sprint.ID, requirement.ID))
+
+	detail, err := f.svc.Requirement(ctx, carol, f.project.ID, requirement.ID)
+	f.must(err)
+	if detail.Epic.ID != epic.ID || detail.Status != tracker.RequirementWaiting || detail.TestCount != 1 {
+		t.Errorf("Requirement() = %+v, want waiting with one test", detail.RequirementItem)
+	}
+	if len(detail.Tests) != 1 || detail.Tests[0].ID != linked.ID {
+		t.Errorf("Requirement().Tests = %+v, want the linked test case", detail.Tests)
+	}
+	if len(detail.Sprints) != 1 || detail.Sprints[0].ID != sprint.ID {
+		t.Errorf("Requirement().Sprints = %+v, want the sprint", detail.Sprints)
+	}
+
+	_, err = f.svc.Requirement(ctx, eve, f.project.ID, requirement.ID)
+	assertIs(t, err, tracker.ErrNotFound)
+	_, err = f.svc.Requirement(ctx, ada, f.project.ID, requirement.ID+1000)
+	assertIs(t, err, tracker.ErrNotFound)
+}
+
 func TestService_CreateRequirement(t *testing.T) {
 	t.Parallel()
 

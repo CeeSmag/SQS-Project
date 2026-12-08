@@ -65,6 +65,50 @@ type RequirementStore interface {
 	Requirements(ctx context.Context, projectID int64) ([]Requirement, error)
 }
 
+// TestCaseStore keeps test cases, their ordered steps and their links to
+// requirements.
+type TestCaseStore interface {
+	// CreateTestCase stores a new test case with the next per-project
+	// sequence number, its steps and its requirement links in one
+	// transaction. Steps are stored in slice order, positions 1..n. A link to
+	// a requirement of another project gives ErrNotFound.
+	CreateTestCase(ctx context.Context, tc TestCase, steps []StepInput, requirementIDs []int64) (TestCase, error)
+	// UpdateTestCase saves the title, description and archived time and
+	// replaces the requirement links in one transaction.
+	UpdateTestCase(ctx context.Context, tc TestCase, requirementIDs []int64) error
+	// TestCases lists every test case of a project, archived ones included,
+	// by Seq.
+	TestCases(ctx context.Context, projectID int64) ([]TestCase, error)
+	// Links lists every test case to requirement link of a project.
+	Links(ctx context.Context, projectID int64) ([]Link, error)
+	// Steps lists a test case's steps by position.
+	Steps(ctx context.Context, testCaseID int64) ([]TestStep, error)
+	// ReplaceSteps stores steps as the test case's steps, positions 1..n in
+	// slice order, and bumps the test case's UpdatedAt.
+	ReplaceSteps(ctx context.Context, testCaseID int64, steps []StepInput) error
+}
+
+// SprintStore keeps sprints and the requirements planned into them.
+type SprintStore interface {
+	// CreateSprint stores a new planned sprint with the next per-project
+	// sequence number.
+	CreateSprint(ctx context.Context, sprint Sprint) (Sprint, error)
+	// UpdateSprint saves the name, goal, state and state times. A second
+	// active sprint in the project gives a ValidationError with
+	// ReasonActiveExists.
+	UpdateSprint(ctx context.Context, sprint Sprint) error
+	// Sprints lists every sprint of a project by Seq.
+	Sprints(ctx context.Context, projectID int64) ([]Sprint, error)
+	// SprintItems lists which requirements are in which sprint for a project.
+	SprintItems(ctx context.Context, projectID int64) ([]SprintItem, error)
+	// AddSprintItem puts a requirement into a sprint; adding it twice is not
+	// an error. Sprint and requirement must belong to projectID.
+	AddSprintItem(ctx context.Context, projectID int64, item SprintItem) error
+	// RemoveSprintItem takes a requirement out of a sprint; removing a
+	// missing item is not an error.
+	RemoveSprintItem(ctx context.Context, item SprintItem) error
+}
+
 // Store is everything the Service needs from storage.
 type Store interface {
 	UserStore
@@ -72,4 +116,6 @@ type Store interface {
 	MemberStore
 	EpicStore
 	RequirementStore
+	TestCaseStore
+	SprintStore
 }

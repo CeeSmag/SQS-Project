@@ -22,6 +22,8 @@ type TrackerText struct {
 	TabsLabel           string
 	TabOverview         string
 	TabRequirements     string
+	TabTests            string
+	TabSprints          string
 	Archived            string
 	ArchivedProjectNote string
 	SaveButton          string
@@ -82,20 +84,83 @@ type TrackerText struct {
 	ClearFilter             string
 	NoMatches               string
 
-	RoleNames     map[string]string
-	PriorityNames map[string]string
-	StatusNames   map[string]string
+	// Requirement detail.
+	LinkedTestsHeading string
+	NoLinkedTests      string
+	InSprintsHeading   string
+	NotInSprint        string
+	ColTests           string
+
+	// Test cases.
+	TestsHeading         string
+	NoTests              string
+	NoTestMatches        string
+	NewTest              string
+	CreateTestButton     string
+	EditTest             string
+	TestDescriptionLabel string
+	TestDescriptionHint  string
+	LinkedRequirements   string
+	NoLinkedRequirements string
+	NoRequirementChoices string
+	ColSteps             string
+	StepsHeading         string
+	NoSteps              string
+	ActionLabel          string
+	ExpectedLabel        string
+	AddStep              string
+	AddStepButton        string
+	EditStep             string
+	MoveUp               string
+	MoveDown             string
+	DeleteStep           string
+	CopyHeading          string
+	CopyHint             string
+	CopyTitleLabel       string
+	CopyButton           string
+
+	// Sprints.
+	SprintsHeading       string
+	NoSprints            string
+	NewSprint            string
+	CreateSprintButton   string
+	EditSprint           string
+	SprintNameLabel      string
+	GoalLabel            string
+	NoGoal               string
+	ColSprint            string
+	ColState             string
+	StartSprint          string
+	CloseSprint          string
+	StartedLabel         string
+	ClosedLabel          string
+	SprintScopeHeading   string
+	NoSprintRequirements string
+	AddToSprint          string
+	AddToSprintButton    string
+	NoSprintCandidates   string
+	ClosedSprintNote     string
+	RequirementLabel     string
+
+	RoleNames        map[string]string
+	PriorityNames    map[string]string
+	StatusNames      map[string]string
+	TestStatusNames  map[string]string
+	SprintStateNames map[string]string
 
 	// Errors.
-	ErrRequired    string
-	ErrTooLong     string
-	ErrInvalid     string
-	ErrUnknownUser string
-	ErrLastManager string
-	ErrNotFound    string
-	ErrForbidden   string
-	ErrArchived    string
-	ErrService     string
+	ErrRequired     string
+	ErrTooLong      string
+	ErrInvalid      string
+	ErrUnknownUser  string
+	ErrLastManager  string
+	ErrTooMany      string
+	ErrActiveExists string
+	ErrClosed       string
+	ErrNotFound     string
+	ErrForbidden    string
+	ErrArchived     string
+	ErrService      string
 
 	// Storage note on /app.
 	StoreLabel      string
@@ -120,6 +185,18 @@ func (t TrackerText) PriorityName(code string) string {
 // falling back to the code itself.
 func (t TrackerText) StatusName(code string) string {
 	return lookup(t.StatusNames, code)
+}
+
+// TestStatusName returns the localized name of a test status code, falling
+// back to the code itself.
+func (t TrackerText) TestStatusName(code string) string {
+	return lookup(t.TestStatusNames, code)
+}
+
+// SprintStateName returns the localized name of a sprint state code, falling
+// back to the code itself.
+func (t TrackerText) SprintStateName(code string) string {
+	return lookup(t.SprintStateNames, code)
 }
 
 func lookup(names map[string]string, code string) string {
@@ -148,6 +225,8 @@ func turkishTracker() TrackerText {
 		TabsLabel:           "Proje bölümleri",
 		TabOverview:         "Genel bakış",
 		TabRequirements:     "Gereksinimler",
+		TabTests:            "Test senaryoları",
+		TabSprints:          "Sprintler",
 		Archived:            "Arşivde",
 		ArchivedProjectNote: "Bu proje arşivlendi; yönetici geri alana kadar salt okunurdur.",
 		SaveButton:          "Kaydet",
@@ -203,6 +282,61 @@ func turkishTracker() TrackerText {
 		ClearFilter:             "Filtreyi temizle",
 		NoMatches:               "Filtreye uyan gereksinim yok.",
 
+		LinkedTestsHeading: "Bağlı test senaryoları",
+		NoLinkedTests:      "Bu gereksinime henüz test bağlanmadı; durumu testleri bekliyor.",
+		InSprintsHeading:   "Sprintler",
+		NotInSprint:        "Bu gereksinim henüz bir sprinte eklenmedi.",
+		ColTests:           "Test",
+
+		TestsHeading:         "Test senaryoları",
+		NoTests:              "Henüz test senaryosu yok.",
+		NoTestMatches:        "Filtreye uyan test senaryosu yok.",
+		NewTest:              "Yeni test senaryosu",
+		CreateTestButton:     "Test senaryosu oluştur",
+		EditTest:             "Test senaryosunu düzenle",
+		TestDescriptionLabel: "Ön koşullar ve test verisi",
+		TestDescriptionHint:  "Testi çalıştırmadan önce hazır olması gerekenleri yazın.",
+		LinkedRequirements:   "Doğruladığı gereksinimler",
+		NoLinkedRequirements: "Bu test henüz bir gereksinime bağlanmadı.",
+		NoRequirementChoices: "Bağlanacak etkin gereksinim yok.",
+		ColSteps:             "Adım",
+		StepsHeading:         "Adımlar",
+		NoSteps:              "Henüz adım yok. Testi çalıştırmak için en az bir adım ekleyin.",
+		ActionLabel:          "Eylem",
+		ExpectedLabel:        "Beklenen sonuç",
+		AddStep:              "Adım ekle",
+		AddStepButton:        "Adımı ekle",
+		EditStep:             "Düzenle",
+		MoveUp:               "Yukarı taşı",
+		MoveDown:             "Aşağı taşı",
+		DeleteStep:           "Adımı sil",
+		CopyHeading:          "Kopyala",
+		CopyHint:             "Adımlar ve gereksinim bağlantıları yeni bir test koduyla kopyalanır.",
+		CopyTitleLabel:       "Kopyanın başlığı",
+		CopyButton:           "Kopya oluştur",
+
+		SprintsHeading:       "Sprintler",
+		NoSprints:            "Henüz sprint yok.",
+		NewSprint:            "Yeni sprint",
+		CreateSprintButton:   "Sprint oluştur",
+		EditSprint:           "Sprinti düzenle",
+		SprintNameLabel:      "Sprint adı",
+		GoalLabel:            "Sprint hedefi",
+		NoGoal:               "Hedef yazılmadı.",
+		ColSprint:            "Sprint",
+		ColState:             "Durum",
+		StartSprint:          "Sprinti başlat",
+		CloseSprint:          "Sprinti kapat",
+		StartedLabel:         "Başladı",
+		ClosedLabel:          "Kapandı",
+		SprintScopeHeading:   "Sprintteki gereksinimler",
+		NoSprintRequirements: "Bu sprintte henüz gereksinim yok.",
+		AddToSprint:          "Gereksinim ekle",
+		AddToSprintButton:    "Sprinte ekle",
+		NoSprintCandidates:   "Eklenecek etkin gereksinim kalmadı.",
+		ClosedSprintNote:     "Bu sprint kapandı ve artık değiştirilemez.",
+		RequirementLabel:     "Gereksinim",
+
 		RoleNames: map[string]string{
 			"pm":      "Proje Yöneticisi",
 			"analyst": "İş Analisti",
@@ -219,16 +353,29 @@ func turkishTracker() TrackerText {
 			"verified": "Doğrulandı",
 			"failed":   "Başarısız",
 		},
+		TestStatusNames: map[string]string{
+			"not_run": "Çalıştırılmadı",
+			"passed":  "Geçti",
+			"failed":  "Kaldı",
+		},
+		SprintStateNames: map[string]string{
+			"planned": "Planlandı",
+			"active":  "Aktif",
+			"closed":  "Kapandı",
+		},
 
-		ErrRequired:    "Bu alan zorunludur.",
-		ErrTooLong:     "Bu alan çok uzun.",
-		ErrInvalid:     "Geçerli bir seçim yapın.",
-		ErrUnknownUser: "Bu kullanıcı bulunamadı. Önce bir kez giriş yapmalı.",
-		ErrLastManager: "Projenin son yöneticisi çıkarılamaz veya rolü değiştirilemez.",
-		ErrNotFound:    "Kayıt bulunamadı veya erişiminiz yok.",
-		ErrForbidden:   "Rolünüz bu işleme izin vermiyor.",
-		ErrArchived:    "Kayıt arşivde; değiştirmeden önce arşivden çıkarın.",
-		ErrService:     "Takip verilerine şu anda ulaşılamıyor. Lütfen biraz sonra tekrar deneyin.",
+		ErrRequired:     "Bu alan zorunludur.",
+		ErrTooLong:      "Bu alan çok uzun.",
+		ErrInvalid:      "Geçerli bir seçim yapın.",
+		ErrUnknownUser:  "Bu kullanıcı bulunamadı. Önce bir kez giriş yapmalı.",
+		ErrLastManager:  "Projenin son yöneticisi çıkarılamaz veya rolü değiştirilemez.",
+		ErrTooMany:      "Bir test senaryosu en fazla 50 adım içerebilir.",
+		ErrActiveExists: "Projede zaten aktif bir sprint var; önce onu kapatın.",
+		ErrClosed:       "Sprint kapandı; artık değiştirilemez.",
+		ErrNotFound:     "Kayıt bulunamadı veya erişiminiz yok.",
+		ErrForbidden:    "Rolünüz bu işleme izin vermiyor.",
+		ErrArchived:     "Kayıt arşivde; değiştirmeden önce arşivden çıkarın.",
+		ErrService:      "Takip verilerine şu anda ulaşılamıyor. Lütfen biraz sonra tekrar deneyin.",
 
 		StoreLabel:      "Takip verileri",
 		StorePostgres:   "PostgreSQL",
@@ -256,6 +403,8 @@ func englishTracker() TrackerText {
 		TabsLabel:           "Project sections",
 		TabOverview:         "Overview",
 		TabRequirements:     "Requirements",
+		TabTests:            "Test cases",
+		TabSprints:          "Sprints",
 		Archived:            "Archived",
 		ArchivedProjectNote: "This project is archived and read-only until a manager restores it.",
 		SaveButton:          "Save",
@@ -311,6 +460,61 @@ func englishTracker() TrackerText {
 		ClearFilter:             "Clear filter",
 		NoMatches:               "No requirements match the filter.",
 
+		LinkedTestsHeading: "Linked test cases",
+		NoLinkedTests:      "No tests are linked yet, so the requirement is waiting for tests.",
+		InSprintsHeading:   "Sprints",
+		NotInSprint:        "This requirement is not in a sprint yet.",
+		ColTests:           "Tests",
+
+		TestsHeading:         "Test cases",
+		NoTests:              "No test cases yet.",
+		NoTestMatches:        "No test cases match the filter.",
+		NewTest:              "New test case",
+		CreateTestButton:     "Create test case",
+		EditTest:             "Edit test case",
+		TestDescriptionLabel: "Preconditions and test data",
+		TestDescriptionHint:  "What must be in place before the test is run.",
+		LinkedRequirements:   "Requirements it verifies",
+		NoLinkedRequirements: "This test is not linked to a requirement yet.",
+		NoRequirementChoices: "There are no active requirements to link.",
+		ColSteps:             "Steps",
+		StepsHeading:         "Steps",
+		NoSteps:              "No steps yet. Add at least one step before running the test.",
+		ActionLabel:          "Action",
+		ExpectedLabel:        "Expected result",
+		AddStep:              "Add a step",
+		AddStepButton:        "Add step",
+		EditStep:             "Edit",
+		MoveUp:               "Move up",
+		MoveDown:             "Move down",
+		DeleteStep:           "Delete step",
+		CopyHeading:          "Copy",
+		CopyHint:             "Steps and requirement links are copied under a new test code.",
+		CopyTitleLabel:       "Title of the copy",
+		CopyButton:           "Create copy",
+
+		SprintsHeading:       "Sprints",
+		NoSprints:            "No sprints yet.",
+		NewSprint:            "New sprint",
+		CreateSprintButton:   "Create sprint",
+		EditSprint:           "Edit sprint",
+		SprintNameLabel:      "Sprint name",
+		GoalLabel:            "Sprint goal",
+		NoGoal:               "No goal yet.",
+		ColSprint:            "Sprint",
+		ColState:             "State",
+		StartSprint:          "Start sprint",
+		CloseSprint:          "Close sprint",
+		StartedLabel:         "Started",
+		ClosedLabel:          "Closed",
+		SprintScopeHeading:   "Requirements in this sprint",
+		NoSprintRequirements: "No requirements in this sprint yet.",
+		AddToSprint:          "Add a requirement",
+		AddToSprintButton:    "Add to sprint",
+		NoSprintCandidates:   "Every active requirement is already in this sprint.",
+		ClosedSprintNote:     "This sprint is closed and can no longer change.",
+		RequirementLabel:     "Requirement",
+
 		RoleNames: map[string]string{
 			"pm":      "Project Manager",
 			"analyst": "Business Analyst",
@@ -327,16 +531,29 @@ func englishTracker() TrackerText {
 			"verified": "Verified",
 			"failed":   "Failed",
 		},
+		TestStatusNames: map[string]string{
+			"not_run": "Not run",
+			"passed":  "Passed",
+			"failed":  "Failed",
+		},
+		SprintStateNames: map[string]string{
+			"planned": "Planned",
+			"active":  "Active",
+			"closed":  "Closed",
+		},
 
-		ErrRequired:    "This field is required.",
-		ErrTooLong:     "This field is too long.",
-		ErrInvalid:     "Choose a valid option.",
-		ErrUnknownUser: "No such user. They must sign in once first.",
-		ErrLastManager: "The project's last manager cannot be removed or demoted.",
-		ErrNotFound:    "Not found, or you do not have access.",
-		ErrForbidden:   "Your role does not allow this action.",
-		ErrArchived:    "This record is archived; restore it before changing it.",
-		ErrService:     "Tracker data is unavailable right now. Please try again shortly.",
+		ErrRequired:     "This field is required.",
+		ErrTooLong:      "This field is too long.",
+		ErrInvalid:      "Choose a valid option.",
+		ErrUnknownUser:  "No such user. They must sign in once first.",
+		ErrLastManager:  "The project's last manager cannot be removed or demoted.",
+		ErrTooMany:      "A test case can have at most 50 steps.",
+		ErrActiveExists: "The project already has an active sprint; close it first.",
+		ErrClosed:       "The sprint is closed and can no longer change.",
+		ErrNotFound:     "Not found, or you do not have access.",
+		ErrForbidden:    "Your role does not allow this action.",
+		ErrArchived:     "This record is archived; restore it before changing it.",
+		ErrService:      "Tracker data is unavailable right now. Please try again shortly.",
 
 		StoreLabel:      "Tracker data",
 		StorePostgres:   "PostgreSQL",
