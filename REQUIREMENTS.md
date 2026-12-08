@@ -102,7 +102,7 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 - **`.dockerignore`:** MUST exclude `.git`, `.env*`, `.vibehub/samples/`, and `*.md`.
 - **Hardened Multi-Stage `Dockerfile`:**
   1. Builder stage: `golang:1.26-alpine`
-  2. Runtime stage: pinned `alpine:3.21`
+  2. Runtime stage: pinned `alpine:3.21`, with `apk upgrade --no-cache` so 3.21 security fixes ship even before the base tag is refreshed (the VibeHub image scan blocks HIGH CVEs)
   3. Copy `go.mod` and `go.sum` (and run `go mod download`) **before** copying source files
   4. Compile static binary (`CGO_ENABLED=0`)
   5. Run as the dedicated non-root `nonroot` user and group (`USER 65532:65532`), never UID or GID `0`

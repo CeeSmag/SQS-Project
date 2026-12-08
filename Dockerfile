@@ -16,7 +16,10 @@ RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/server 
 
 FROM alpine:3.21
 
-RUN apk add --no-cache ca-certificates wget \
+# apk upgrade pulls 3.21 security fixes (e.g. busybox, zlib) that land in the
+# package repo before the alpine:3.21 base tag is refreshed.
+RUN apk upgrade --no-cache \
+  && apk add --no-cache ca-certificates wget \
   && addgroup -S -g 65532 nonroot \
   && adduser -S -D -H -u 65532 -G nonroot -s /sbin/nologin nonroot
 
