@@ -69,9 +69,9 @@ func run(
 		storeKind    = handler.StoreMemory
 	)
 	if databaseURL := cfg.DatabaseURL(); databaseURL != "" {
-		pg, err := postgres.Open(ctx, databaseURL, logger)
-		if err != nil {
-			return fmt.Errorf("opening tracker database: %w", err)
+		pg, openErr := postgres.Open(ctx, databaseURL, logger)
+		if openErr != nil {
+			return fmt.Errorf("opening tracker database: %w", openErr)
 		}
 		defer pg.Close()
 		trackerStore, ready, storeKind = pg, pg, handler.StorePostgres

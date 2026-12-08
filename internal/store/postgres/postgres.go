@@ -57,7 +57,7 @@ func Open(ctx context.Context, databaseURL string, logger *slog.Logger) (*Store,
 		return nil, fmt.Errorf("creating connection pool: %w", err)
 	}
 
-	if err := waitForDatabase(ctx, pool, logger); err != nil {
+	if err = waitForDatabase(ctx, pool, logger); err != nil {
 		pool.Close()
 		return nil, err
 	}

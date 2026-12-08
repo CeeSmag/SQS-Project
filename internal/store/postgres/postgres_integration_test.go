@@ -89,29 +89,29 @@ func isolatedSchemaURL(t *testing.T) string {
 		t.Fatalf("connecting to TEST_DATABASE_URL: %v", err)
 	}
 	defer func() {
-		if err := admin.Close(t.Context()); err != nil {
-			t.Errorf("closing admin connection: %v", err)
+		if closeErr := admin.Close(t.Context()); closeErr != nil {
+			t.Errorf("closing admin connection: %v", closeErr)
 		}
 	}()
-	if _, err := admin.Exec(t.Context(), "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize()); err != nil {
+	if _, err = admin.Exec(t.Context(), "CREATE SCHEMA "+pgx.Identifier{schema}.Sanitize()); err != nil {
 		t.Fatalf("creating schema: %v", err)
 	}
 
 	t.Cleanup(func() {
 		// t.Context is already cancelled when cleanups run.
 		ctx := context.Background()
-		conn, err := pgx.Connect(ctx, base)
-		if err != nil {
-			t.Errorf("connecting for cleanup: %v", err)
+		conn, connErr := pgx.Connect(ctx, base)
+		if connErr != nil {
+			t.Errorf("connecting for cleanup: %v", connErr)
 			return
 		}
 		defer func() {
-			if err := conn.Close(ctx); err != nil {
-				t.Errorf("closing cleanup connection: %v", err)
+			if closeErr := conn.Close(ctx); closeErr != nil {
+				t.Errorf("closing cleanup connection: %v", closeErr)
 			}
 		}()
-		if _, err := conn.Exec(ctx, "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE"); err != nil {
-			t.Errorf("dropping schema: %v", err)
+		if _, dropErr := conn.Exec(ctx, "DROP SCHEMA "+pgx.Identifier{schema}.Sanitize()+" CASCADE"); dropErr != nil {
+			t.Errorf("dropping schema: %v", dropErr)
 		}
 	})
 

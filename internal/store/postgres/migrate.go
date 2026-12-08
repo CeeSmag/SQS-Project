@@ -80,7 +80,7 @@ func migrate(ctx context.Context, pool *pgxpool.Pool) (applied int, err error) {
 	}
 	defer conn.Release()
 
-	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockID); err != nil {
+	if _, err = conn.Exec(ctx, "SELECT pg_advisory_lock($1)", migrationLockID); err != nil {
 		return 0, fmt.Errorf("taking migration lock: %w", err)
 	}
 	defer func() {

@@ -98,7 +98,7 @@ func StoreContract(t *testing.T, newStore func(t *testing.T) tracker.Store) {
 		if err != nil {
 			t.Fatalf("CreateProject(second) error = %v", err)
 		}
-		if _, err := store.CreateProject(ctx, tracker.Project{Name: "Other", CreatedBy: "idp:bob"}); err != nil {
+		if _, err = store.CreateProject(ctx, tracker.Project{Name: "Other", CreatedBy: "idp:bob"}); err != nil {
 			t.Fatalf("CreateProject(other) error = %v", err)
 		}
 
@@ -128,10 +128,10 @@ func StoreContract(t *testing.T, newStore func(t *testing.T) tracker.Store) {
 		if err != nil {
 			t.Fatalf("CreateProject() error = %v", err)
 		}
-		if err := store.UpsertUser(ctx, tracker.User{Key: "idp:ada", Email: "ada@example.edu", Name: "Ada"}); err != nil {
+		if err = store.UpsertUser(ctx, tracker.User{Key: "idp:ada", Email: "ada@example.edu", Name: "Ada"}); err != nil {
 			t.Fatalf("UpsertUser() error = %v", err)
 		}
-		if err := store.UpsertUser(ctx, tracker.User{Key: "idp:ada", Email: "ada@new.example.edu", Name: "Ada L."}); err != nil {
+		if err = store.UpsertUser(ctx, tracker.User{Key: "idp:ada", Email: "ada@new.example.edu", Name: "Ada L."}); err != nil {
 			t.Fatalf("UpsertUser(refresh) error = %v", err)
 		}
 
