@@ -44,6 +44,14 @@
       <p>{{.T.AppSecurityNote}}</p>
     </div>
 
+    <div class="callout">
+      {{template "icon" "database"}}
+      <p>
+        <strong>{{.T.Tracker.StoreLabel}}:</strong>
+        {{if eq .StoreKind "postgres"}}{{.T.Tracker.StorePostgres}}{{else}}{{.T.Tracker.StoreMemory}} — {{.T.Tracker.StoreMemoryNote}}{{end}}
+      </p>
+    </div>
+
     <ul class="component-grid" role="list" aria-label="{{.T.AppColComponent}}">
       {{range .Components}}
       <li class="component-card {{if .IsConfigured}}is-on{{else}}is-off{{end}}">

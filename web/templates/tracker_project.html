@@ -1,0 +1,42 @@
+{{define "content"}}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
+      <ol role="list">
+        <li><a href="/">{{.T.NavHome}}</a></li>
+        <li><a href="/tracker">{{.T.NavTracker}}</a></li>
+        <li aria-current="page">{{.Project.Name}}</li>
+      </ol>
+    </nav>
+    <div class="page-hero-row">
+      <div>
+        <h1 class="page-title">{{.Project.Name}}</h1>
+        <p class="page-lead">{{with .Project.Description}}{{.}}{{else}}{{$.T.Tracker.NoDescription}}{{end}}</p>
+      </div>
+      <span class="status-pill is-on"><span class="status-dot" aria-hidden="true"></span>{{.T.Tracker.YourRole}}: {{.T.Tracker.RoleName .RoleCode}}</span>
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="panel">
+      <h2 class="panel-title">{{.T.Tracker.ComingNextTitle}}</h2>
+      <p class="empty-note">{{.T.Tracker.ComingNext}}</p>
+    </div>
+
+    <aside class="panel panel-muted" aria-labelledby="members-title">
+      <h2 id="members-title" class="panel-title">{{.T.Tracker.MembersHeading}}</h2>
+      <ul class="member-list" role="list">
+        {{range .Members}}
+        <li>
+          <span class="member-name">{{if .IsLocal}}{{$.T.Tracker.LocalUser}}{{else}}{{with .Name}}{{.}}{{else}}{{with .Email}}{{.}}{{else}}—{{end}}{{end}}{{end}}</span>
+          {{with .Email}}<span class="member-email">{{.}}</span>{{end}}
+          <span class="role-badge role-{{.RoleCode}}">{{$.T.Tracker.RoleName .RoleCode}}</span>
+        </li>
+        {{end}}
+      </ul>
+    </aside>
+  </div>
+</section>
+{{end}}

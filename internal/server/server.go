@@ -94,6 +94,9 @@ func NewHandler(opts Options) (http.Handler, error) {
 	appMux.HandleFunc("GET /mail", opts.Handler.MailGet)
 	appMux.HandleFunc("POST /mail", opts.Handler.MailPost)
 	appMux.HandleFunc("GET /app", opts.Handler.App)
+	appMux.HandleFunc("GET /tracker", opts.Handler.TrackerHome)
+	appMux.HandleFunc("POST /tracker/projects", opts.Handler.TrackerCreateProject)
+	appMux.HandleFunc("GET /tracker/projects/{id}", opts.Handler.TrackerProject)
 
 	var appHandler http.Handler = appMux
 	if opts.Auth != nil && opts.Auth.IsEnabled() {
@@ -101,7 +104,10 @@ func NewHandler(opts Options) (http.Handler, error) {
 	}
 	root.Handle("/", appHandler)
 
-	chain := securityHeadersMiddleware(root)
+	// Reject cross-site form posts (CSRF) using the browser's Sec-Fetch-Site
+	// and Origin headers; safe methods such as the probes are never blocked.
+	chain := http.NewCrossOriginProtection().Handler(root)
+	chain = securityHeadersMiddleware(chain)
 	chain = loggingMiddleware(logger, chain)
 	chain = recoverMiddleware(logger, chain)
 	return chain, nil

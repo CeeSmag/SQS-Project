@@ -29,6 +29,7 @@
           <li><a class="nav-link" href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{.T.NavHome}}</a></li>
           <li><a class="nav-link" href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{.T.NavChat}}</a></li>
           <li><a class="nav-link" href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{.T.NavMail}}</a></li>
+          <li><a class="nav-link" href="/tracker"{{if eq .ActivePath "/tracker"}} aria-current="page"{{end}}>{{.T.NavTracker}}</a></li>
           <li><a class="nav-link" href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{.T.NavApp}}</a></li>
         </ul>
       </nav>
@@ -43,15 +44,15 @@
 
       <div class="header-actions">
         <div class="lang-switch" role="group" aria-label="{{.T.LangLabel}}">
-          <a class="lang-option" href="{{.ActivePath}}?lang=tr" hreflang="tr" lang="tr"{{if eq .T.LangCode "tr"}} aria-current="true"{{end}}>TR</a>
-          <a class="lang-option" href="{{.ActivePath}}?lang=en" hreflang="en" lang="en"{{if eq .T.LangCode "en"}} aria-current="true"{{end}}>EN</a>
+          <a class="lang-option" href="{{.CurrentPath}}?lang=tr" hreflang="tr" lang="tr"{{if eq .T.LangCode "tr"}} aria-current="true"{{end}}>TR</a>
+          <a class="lang-option" href="{{.CurrentPath}}?lang=en" hreflang="en" lang="en"{{if eq .T.LangCode "en"}} aria-current="true"{{end}}>EN</a>
         </div>
         <div class="theme-switch" role="group" aria-label="{{.T.ThemeLabel}}">
           {{- /* CSS shows the link that leads away from the active theme, including the system theme when no choice is stored. */}}
-          <a class="theme-toggle theme-to-dark" href="{{.ActivePath}}?theme=dark" aria-label="{{.T.ThemeToDark}}" title="{{.T.ThemeToDark}}">
+          <a class="theme-toggle theme-to-dark" href="{{.CurrentPath}}?theme=dark" aria-label="{{.T.ThemeToDark}}" title="{{.T.ThemeToDark}}">
             <span class="theme-knob">{{template "icon" "sun"}}</span>
           </a>
-          <a class="theme-toggle theme-to-light" href="{{.ActivePath}}?theme=light" aria-label="{{.T.ThemeToLight}}" title="{{.T.ThemeToLight}}">
+          <a class="theme-toggle theme-to-light" href="{{.CurrentPath}}?theme=light" aria-label="{{.T.ThemeToLight}}" title="{{.T.ThemeToLight}}">
             <span class="theme-knob">{{template "icon" "moon"}}</span>
           </a>
         </div>
@@ -74,6 +75,7 @@
           <li><a href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{template "icon" "home"}}{{.T.NavHome}}</a></li>
           <li><a href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{template "icon" "chat"}}{{.T.NavChat}}</a></li>
           <li><a href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{template "icon" "mail"}}{{.T.NavMail}}</a></li>
+          <li><a href="/tracker"{{if eq .ActivePath "/tracker"}} aria-current="page"{{end}}>{{template "icon" "check"}}{{.T.NavTracker}}</a></li>
           <li><a href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{template "icon" "panel"}}{{.T.NavApp}}</a></li>
         </ul>
         <ul class="mobile-list mobile-list-quiet" role="list">
@@ -115,6 +117,7 @@
           <li><a href="/">{{.T.NavHome}}</a></li>
           <li><a href="/chat">{{.T.NavChat}}</a></li>
           <li><a href="/mail">{{.T.NavMail}}</a></li>
+          <li><a href="/tracker">{{.T.NavTracker}}</a></li>
           <li><a href="/app">{{.T.NavApp}}</a></li>
         </ul>
       </nav>

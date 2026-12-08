@@ -109,6 +109,7 @@ type Bundle struct {
 	NavChat           string
 	NavMail           string
 	NavApp            string
+	NavTracker        string
 	NavResearch       string
 	NavLabs           string
 	NavCurriculum     string
@@ -184,6 +185,7 @@ type Bundle struct {
 	FooterStack       []string
 	FooterDisclaimer  string
 	FooterNoteTR      string
+	Tracker           TrackerText
 }
 
 // Pillar describes one highlight card in the landing page department intro.
@@ -227,6 +229,7 @@ func turkishBundle() Bundle {
 		NavChat:          "AI Sohbet",
 		NavMail:          "İletişim",
 		NavApp:           "Kontrol Paneli",
+		NavTracker:       "Takip",
 		NavResearch:      "Araştırma",
 		NavLabs:          "Laboratuvarlar",
 		NavCurriculum:    "Müfredat",
@@ -346,6 +349,7 @@ func turkishBundle() Bundle {
 		FooterStack:      []string{"Go 1.26 standart kütüphane", "html/template + //go:embed", "VibeHub konteyner dağıtımı"},
 		FooterDisclaimer: DisclaimerText,
 		FooterNoteTR:     "Gayriresmi öğrenci demosu. İstanbul Okan Üniversitesi ile resmi bir bağı yoktur.",
+		Tracker:          turkishTracker(),
 	}
 }
 
@@ -367,6 +371,7 @@ func englishBundle() Bundle {
 		NavChat:          "AI Chat",
 		NavMail:          "Contact",
 		NavApp:           "Control Panel",
+		NavTracker:       "Tracker",
 		NavResearch:      "Research",
 		NavLabs:          "Labs",
 		NavCurriculum:    "Curriculum",
@@ -486,5 +491,6 @@ func englishBundle() Bundle {
 		FooterStack:      []string{"Go 1.26 standard library", "html/template + //go:embed", "VibeHub container deploy"},
 		FooterDisclaimer: DisclaimerText,
 		FooterNoteTR:     "",
+		Tracker:          englishTracker(),
 	}
 }

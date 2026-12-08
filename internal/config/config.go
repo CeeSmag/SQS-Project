@@ -100,11 +100,12 @@ func (a Auth) IsEnabled() bool {
 // Config stores validated, immutable runtime settings loaded from the process
 // environment.
 type Config struct {
-	port       string
-	llm        LLM
-	mail       Mail
-	auth       Auth
-	components []Component
+	port        string
+	databaseURL string
+	llm         LLM
+	mail        Mail
+	auth        Auth
+	components  []Component
 }
 
 // Load reads configuration from the current process environment.
@@ -193,11 +194,12 @@ func LoadFromEnv(
 	}
 
 	return &Config{
-		port:       port,
-		llm:        llmCfg,
-		mail:       mailCfg,
-		auth:       authCfg,
-		components: components,
+		port:        port,
+		databaseURL: strings.TrimSpace(getenv("DATABASE_URL")),
+		llm:         llmCfg,
+		mail:        mailCfg,
+		auth:        authCfg,
+		components:  components,
 	}, nil
 }
 
@@ -227,6 +229,13 @@ func (c *Config) Mail() Mail {
 // Auth returns the parsed optional SSO configuration.
 func (c *Config) Auth() Auth {
 	return c.auth
+}
+
+// DatabaseURL returns the tracker database connection string injected by the
+// VibeHub PostgreSQL component, or "" when none is linked. It carries the
+// database password: never log it or render it.
+func (c *Config) DatabaseURL() string {
+	return c.databaseURL
 }
 
 // Components returns a defensive copy of linked platform component presence

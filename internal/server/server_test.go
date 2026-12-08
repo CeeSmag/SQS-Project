@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -15,6 +16,8 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/server"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 	"github.com/okan-ceng/faculty-pcb-showcase/web"
 )
 
@@ -32,11 +35,12 @@ func buildTestRouterWithLogger(t *testing.T, authCfg config.Auth, logger *slog.L
 	mailSvc := service.NewMailService(config.Mail{}, nil)
 
 	h, err := handler.New(handler.Deps{
-		Assets: web.Assets,
-		Chat:   chatSvc,
-		Mail:   mailSvc,
-		Auth:   authSvc,
-		Logger: logger,
+		Assets:  web.Assets,
+		Chat:    chatSvc,
+		Mail:    mailSvc,
+		Auth:    authSvc,
+		Tracker: tracker.NewService(memory.New()),
+		Logger:  logger,
 	})
 	if err != nil {
 		t.Fatalf("handler.New() unexpected error = %v", err)
@@ -89,7 +93,7 @@ func signedSession(t *testing.T) *http.Cookie {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, service.CallbackPath, nil)
-	if err := svc.CompleteLogin(t.Context(), rec, req, "abc"); err != nil {
+	if _, err := svc.CompleteLogin(t.Context(), rec, req, "abc"); err != nil {
 		t.Fatalf("CompleteLogin() unexpected error = %v", err)
 	}
 	for _, c := range rec.Result().Cookies() {
@@ -207,6 +211,7 @@ func TestServer_LoginReturnRoutesAreServed(t *testing.T) {
 		{name: "chat", path: "/chat"},
 		{name: "mail", path: "/mail"},
 		{name: "app", path: "/app"},
+		{name: "tracker", path: "/tracker"},
 	}
 
 	for _, tt := range tests {
@@ -227,6 +232,56 @@ func TestServer_LoginReturnRoutesAreServed(t *testing.T) {
 				t.Errorf("GET %s status = %d, want %d", tt.path, rec.Code, http.StatusOK)
 			}
 		})
+	}
+}
+
+func TestServer_TrackerFormsRejectCrossSitePosts(t *testing.T) {
+	t.Parallel()
+
+	router := buildTestRouter(t, config.Auth{})
+
+	tests := []struct {
+		name       string
+		header     map[string]string
+		wantStatus int
+	}{
+		{name: "same-origin browser post is accepted", header: map[string]string{"Sec-Fetch-Site": "same-origin"}, wantStatus: http.StatusSeeOther},
+		{name: "non-browser client without fetch metadata is accepted", wantStatus: http.StatusSeeOther},
+		{name: "cross-site browser post is rejected", header: map[string]string{"Sec-Fetch-Site": "cross-site"}, wantStatus: http.StatusForbidden},
+		{name: "foreign origin is rejected", header: map[string]string{"Origin": "https://evil.example"}, wantStatus: http.StatusForbidden},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			form := url.Values{"name": {"CSRF check"}}
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/tracker/projects", strings.NewReader(form.Encode()))
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			for k, v := range tt.header {
+				req.Header.Set(k, v)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != tt.wantStatus {
+				t.Errorf("POST /tracker/projects status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestServer_TrackerRequiresLogin(t *testing.T) {
+	t.Parallel()
+
+	router := buildTestRouter(t, ssoConfig())
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tracker", nil)
+	req.Header.Set("Accept", "text/html")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/login?next=%2Ftracker" {
+		t.Errorf("GET /tracker without session = %d -> %q, want 302 -> /login?next=%%2Ftracker", rec.Code, rec.Header().Get("Location"))
 	}
 }
 

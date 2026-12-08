@@ -1,6 +1,6 @@
 # Product Overview — Faculty PCB Showcase
 
-An unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built in Go (`1.26`, standard library only) for stateless deployment on **VibeHub**.
+An unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built in Go (`1.26`, standard library plus `github.com/jackc/pgx/v5` for PostgreSQL) for stateless deployment on **VibeHub**. It also hosts the CENG413 term project, a requirements, sprint and test tracker.
 
 > Unofficial student demo. Not affiliated with Istanbul Okan University.
 
@@ -21,4 +21,6 @@ An unofficial student showcase web application for the **Istanbul Okan Universit
   - `GET / POST /mail`: Contact form sent through the VibeHub mail gateway (`VK_MAIL_API_URL` + `VK_MAIL_TOKEN`) to `CONTACT_EMAIL`; renders as disabled when either is unset.
   - `GET /app`: Linked components control panel checking env var presence (`DATABASE_URL`, `REDIS_URL`, `RUSTFS_*`, `VK_*`) without displaying secret values.
   - `GET /login`, `GET /auth/callback`, `GET / POST /logout`: Optional VibeHub SSO, enabled only when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set. The callback exchanges the one-time code for a signed 12-hour session cookie keyed on `user_key`; skipped otherwise.
-  - `GET /healthz`, `GET /readyz`: Return HTTP `200 OK`, registered before auth middleware.
+  - `GET /tracker`, `POST /tracker/projects`, `GET /tracker/projects/{id}`: Requirements, sprint and test tracker (foundation). Lists the projects the signed-in user belongs to, creates a project (the creator becomes its project manager), and shows a project with its members and roles. Non-members get `404`. With login off, everyone acts as one local user. Forms are protected against cross-site posts.
+  - `GET /healthz`, `GET /readyz`: Registered before auth middleware. `/healthz` always returns `200`; `/readyz` returns `200`, or `503` while the tracker database is unreachable.
+- **Tracker storage:** PostgreSQL when `DATABASE_URL` is set (embedded SQL migrations applied at startup under an advisory lock); otherwise an in-memory store that is lost on restart. `/app` shows which store is active. Users are the VibeHub login identities (`user_key`, email, name), recorded at sign-in; the tracker has no passwords of its own.

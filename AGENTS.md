@@ -40,7 +40,10 @@ internal/
   config/             # Typed env-var loading & presence flags (zero secret leakage)
   i18n/               # TR/EN catalog, query-param + cookie language resolution
   server/             # HTTP router (Go 1.22+ ServeMux), middleware chain (probes BEFORE auth)
-  handler/            # Thin HTTP handlers (landing, chat, mail, app, auth, health)
+  handler/            # Thin HTTP handlers (landing, chat, mail, app, auth, health, tracker)
+  tracker/            # Tracker domain, status rules, Service, Store interfaces (+ trackertest contract)
+  store/memory/       # In-memory tracker Store
+  store/postgres/     # pgx tracker Store + embedded SQL migrations
   service/            # Integration clients & logic behind consumer-defined interfaces (chat, mail, auth)
 web/
   templates/          # Embedded Go html/template files (//go:embed)

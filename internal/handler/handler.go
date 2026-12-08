@@ -17,6 +17,7 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/theme"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 )
 
 const (
@@ -42,6 +43,11 @@ type AuthState interface {
 	IsAuthenticated(r *http.Request) bool
 }
 
+// AuthIdentity reads the signed-in user's VibeHub user_key from the session.
+type AuthIdentity interface {
+	UserKey(r *http.Request) (string, bool)
+}
+
 // AuthFlow builds the VibeHub login and logout redirect addresses.
 type AuthFlow interface {
 	LoginURL(r *http.Request, next string) string
@@ -51,15 +57,39 @@ type AuthFlow interface {
 // AuthSession creates the app-local session from a login callback code and
 // clears it on logout.
 type AuthSession interface {
-	CompleteLogin(ctx context.Context, w http.ResponseWriter, r *http.Request, code string) error
+	CompleteLogin(ctx context.Context, w http.ResponseWriter, r *http.Request, code string) (service.Identity, error)
 	ClearSession(w http.ResponseWriter, r *http.Request)
 }
 
-// AuthProvider composes SSO state, redirects and session operations.
+// AuthProvider composes SSO state, identity, redirects and session operations.
 type AuthProvider interface {
 	AuthState
+	AuthIdentity
 	AuthFlow
 	AuthSession
+}
+
+// TrackerProjects lists, creates and opens tracker projects on behalf of an actor.
+type TrackerProjects interface {
+	Projects(ctx context.Context, actor tracker.Actor) ([]tracker.ProjectSummary, error)
+	CreateProject(ctx context.Context, actor tracker.Actor, in tracker.ProjectInput) (tracker.Project, error)
+	Project(ctx context.Context, actor tracker.Actor, projectID int64) (tracker.ProjectDetail, error)
+}
+
+// LoginRecorder stores who signed in so managers can add them to projects.
+type LoginRecorder interface {
+	RecordLogin(ctx context.Context, user tracker.User) error
+}
+
+// Tracker is everything the tracker pages need from the tracker service.
+type Tracker interface {
+	TrackerProjects
+	LoginRecorder
+}
+
+// ReadinessChecker reports whether a backing dependency can serve traffic.
+type ReadinessChecker interface {
+	Ping(ctx context.Context) error
 }
 
 // Compile-time assertions guaranteeing service types satisfy consumer interfaces.
@@ -67,6 +97,7 @@ var (
 	_ ChatClient   = (*service.ChatService)(nil)
 	_ MailSender   = (*service.MailService)(nil)
 	_ AuthProvider = (*service.AuthService)(nil)
+	_ Tracker      = (*tracker.Service)(nil)
 )
 
 // Deps groups dependencies required to construct a Handler.
@@ -76,8 +107,21 @@ type Deps struct {
 	Chat       ChatClient
 	Mail       MailSender
 	Auth       AuthProvider
-	Logger     *slog.Logger
+	// Tracker backs the /tracker pages; when nil they answer 404.
+	Tracker Tracker
+	// Ready is checked by /readyz; nil means always ready.
+	Ready ReadinessChecker
+	// StoreKind names the tracker storage shown on /app: StorePostgres or
+	// StoreMemory.
+	StoreKind string
+	Logger    *slog.Logger
 }
+
+// Tracker storage names for Deps.StoreKind.
+const (
+	StorePostgres = "postgres"
+	StoreMemory   = "memory"
+)
 
 // Handler serves HTML pages, form actions, SSO routes, and health probes.
 type Handler struct {
@@ -87,6 +131,9 @@ type Handler struct {
 	chat         ChatClient
 	mail         MailSender
 	auth         AuthProvider
+	tracker      Tracker
+	ready        ReadinessChecker
+	storeKind    string
 	logger       *slog.Logger
 }
 
@@ -98,6 +145,8 @@ func New(deps Deps) (*Handler, error) {
 		"chat.html",
 		"mail.html",
 		"app.html",
+		"tracker.html",
+		"tracker_project.html",
 	}
 
 	compiled := make(map[string]*template.Template, len(pages))
@@ -133,14 +182,20 @@ func New(deps Deps) (*Handler, error) {
 		chat:         deps.Chat,
 		mail:         deps.Mail,
 		auth:         deps.Auth,
+		tracker:      deps.Tracker,
+		ready:        deps.Ready,
+		storeKind:    deps.StoreKind,
 		logger:       logger,
 	}, nil
 }
 
 type baseView struct {
-	PageTitle       string
-	AssetVersion    string
+	PageTitle    string
+	AssetVersion string
+	// ActivePath picks the highlighted nav item; CurrentPath is the page
+	// itself, used by the language and theme links so they stay on it.
 	ActivePath      string
+	CurrentPath     string
 	Theme           string // "light", "dark", or "" to follow the system
 	T               i18n.Bundle
 	AuthEnabled     bool
@@ -170,6 +225,7 @@ func (h *Handler) resolveBaseView(
 		PageTitle:       pageTitle,
 		AssetVersion:    h.assetVersion,
 		ActivePath:      activePath,
+		CurrentPath:     r.URL.Path,
 		Theme:           mode.Code(),
 		T:               i18n.Get(lang),
 		AuthEnabled:     authEnabled,

@@ -63,7 +63,7 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 
 ### `FR-05` — Optional SSO Authentication (`GET /login`, `GET /auth/callback`, `GET /logout`, `POST /logout`)
 - **Enabled:** Active **only** when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set, following the VibeHub login proxy protocol:
-  - `/login` redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/login?return_to=<VK_APP_URL>/auth/callback?next=<page route>`; `next` is reduced to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`; anything else becomes `/`), so the post-login redirect can never leave the site.
+  - `/login` redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/login?return_to=<VK_APP_URL>/auth/callback?next=<page route>`; `next` is reduced to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`, `/tracker`; anything else becomes `/`), so the post-login redirect can never leave the site.
   - `/auth/callback` exchanges the one-time `?code=` at `…/token` and creates an HMAC-signed, HttpOnly, SameSite=Lax session cookie keyed on `user_key` (12-hour lifetime), then redirects to `next` without the code. A rejected code (400/410) restarts login; proxy failures answer 502.
   - Request headers such as `X-Forwarded-User` MUST NOT be trusted; only a valid signed session counts.
   - Unauthenticated page loads redirect to `/login`; other requests get `401`. Probes, `/static/` and the login routes stay open.
@@ -72,8 +72,17 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 - **Disabled (First Deploy):** When either `VK_AUTH_URL` or `VK_AUTH_PATH` is unset, skip auth middleware entirely so initial deployment works without blocking access.
 
 ### `FR-06` — Health & Readiness Probes (`GET /healthz`, `GET /readyz`)
-- Both endpoints MUST return HTTP `200 OK`.
+- `/healthz` MUST always return HTTP `200 OK`. `/readyz` MUST return `200 OK` when the service can answer, and `503 Service Unavailable` (`{"status":"unavailable"}`) when the tracker database does not answer a ping within 800 ms. Without `DATABASE_URL`, `/readyz` always returns `200`.
 - Both endpoints MUST be registered on the root mux **before** any authentication middleware so platform liveness and readiness probes always succeed regardless of SSO configuration.
+
+### `FR-07` — Requirements, Sprint & Test Tracker: Foundation (`GET /tracker`, `POST /tracker/projects`, `GET /tracker/projects/{id}`)
+The CENG413 term project tracker. This section covers the foundation; the term-project features are added in later milestones and will be numbered to match the brief.
+- **Users:** Tracker users are the VibeHub login identities. `/auth/callback` records `user_key`, email and name; a failure to record does not block sign-in. The tracker stores no passwords. With SSO disabled, every visitor acts as the single local user `local`.
+- **Roles:** Each project member has exactly one role: project manager (`pm`), analyst (`analyst`) or QA (`qa`). Creating a project makes the creator its project manager.
+- **Access:** Pages list and show only projects the user belongs to. A non-member or an unknown project id gets `404`; a role that may not perform an action gets `403`; an unauthenticated request with SSO on gets `401`.
+- **Validation:** Project name is required, at most 120 characters; description at most 2000 characters. Invalid input re-renders the form with `422` and a localized field error.
+- **Storage:** With `DATABASE_URL` set, data lives in PostgreSQL via `pgx/v5` (`pgxpool`, at most 10 connections). Numbered SQL migrations are embedded in the binary and applied at startup inside a transaction each, under a PostgreSQL advisory lock so concurrent replicas do not race; startup waits up to 60 s for the database. Without it, an in-memory store is used and `/app` says so. `DATABASE_URL` MUST never be logged or rendered.
+- **CSRF:** State-changing requests pass through Go's `http.CrossOriginProtection`, which rejects cross-site form posts with `403`.
 
 ---
 
@@ -81,6 +90,7 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 
 ### 4.1 Runtime, Concurrency & Observability
 - **Go Target Version:** `go.mod` MUST target **`go 1.26`** to match the `golang:1.26-alpine` container builder. Do not use APIs newer than Go 1.26.
+- **Dependencies:** Standard library first. The only third-party module is `github.com/jackc/pgx/v5` (MIT) for PostgreSQL, with its transitive modules pinned in `go.sum`. Any further dependency needs the user's approval first.
 - **Port:** Listen on `PORT` environment variable (default `8080`).
 - **12-Factor Configuration:** All configuration comes from environment variables. No secrets in source code, templates, tests, or `Dockerfile`.
 - **Stateless Execution:** Keep zero mutable state on container-local disk. Embed templates and static assets via `//go:embed` so the runtime image contains only the compiled binary.
@@ -89,7 +99,7 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 - **Structured Logging:** Emit structured JSON logs to `stdout` using `log/slog` (`InfoContext` / `ErrorContext`), capturing method, route pattern, status, and duration without logging PII, tokens, or secret values.
 
 ### 4.2 Security Boundaries (STRIDE)
-- **Trust Boundaries:** Untrusted inputs enter via HTTP query parameters (`?lang`), cookies, `POST /chat` and `POST /mail` form bodies, and `/login` redirect targets. Outbound integration URLs (`VK_LLM_*`, `VK_AUTH_URL`, `VK_MAIL_*`) MUST originate solely from trusted environment variables (prevent SSRF).
+- **Trust Boundaries:** Untrusted inputs enter via HTTP query parameters (`?lang`), cookies, `POST /chat`, `POST /mail` and `POST /tracker/*` form bodies, tracker path ids, and `/login` redirect targets. Tracker SQL MUST use parameterized queries only. Outbound integration URLs (`VK_LLM_*`, `VK_AUTH_URL`, `VK_MAIL_*`) MUST originate solely from trusted environment variables (prevent SSRF).
 - **XSS & Content Security:** Render all HTML via `html/template` auto-escaping. Set security headers including `Content-Security-Policy: default-src 'self'` (also enforcing zero-CDN compliance), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
 - **Input & Resource Limits:** Wrap `POST` request bodies with `http.MaxBytesReader`, bound outbound response reads with `io.LimitReader`, and validate redirect paths as relative local paths only.
 - **Cookies & Crypto:** Set `HttpOnly` and `SameSite=Lax` (plus `Secure` over HTTPS) on auth/session cookies; use `crypto/rand` for any tokens/nonces and `crypto/subtle.ConstantTimeCompare` for secret comparisons.
@@ -115,8 +125,8 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 
 Before any commit, push, build, or deploy:
 1. Run `go vet ./...` and `go test -race ./...` (plus `golangci-lint run ./...` and `govulncheck ./...` when available) with zero failures.
-2. Start the server locally, verify `GET /healthz` and `GET /readyz` return HTTP `200` via `curl`, then stop the server cleanly.
+2. Start the server locally, verify `GET /healthz` and `GET /readyz` return HTTP `200` via `curl`, then stop the server cleanly. PostgreSQL store changes also need `go test -tags=integration ./internal/store/postgres/...` against a disposable database (CI runs it).
 3. Ask the user for explicit approval before every commit, push, build, or deploy.
 4. Trigger VibeHub builds via VibeHub MCP tools, poll until `data.phase` is terminal, inspect build logs for all `FINDING` lines, resolve any findings, and deploy only after user approval.
 5. Never print tokens or the contents of `.local.env`.
-6. GitHub Actions (`.github/workflows/ci.yml`, `codeql.yml`) MUST stay green on `main`: race-enabled shuffled tests on Go `1.26` and stable, golangci-lint, govulncheck, a Docker build with `/healthz` and `/readyz` probes, and CodeQL. Actions are pinned by commit SHA with read-only default permissions.
+6. GitHub Actions (`.github/workflows/ci.yml`, `codeql.yml`) MUST stay green on `main`: race-enabled shuffled tests on Go `1.26` and stable, golangci-lint, govulncheck, PostgreSQL integration tests, a Docker build with `/healthz` and `/readyz` probes, and CodeQL. Actions are pinned by commit SHA with read-only default permissions.

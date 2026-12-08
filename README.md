@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml) [![CodeQL](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml)
 
-Unofficial student showcase Go web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built with the Go `1.26` standard library for stateless deployment on **VibeHub**.
+Unofficial student showcase Go web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built with the Go `1.26` standard library plus [`pgx`](https://github.com/jackc/pgx) for PostgreSQL, for stateless deployment on **VibeHub**. It also hosts the CENG413 term project: a requirements, sprint and test tracker under `/tracker`.
 
 > Unofficial student demo. Not affiliated with Istanbul Okan University.
 
@@ -69,11 +69,19 @@ Open in a browser:
 - AI Chat: <http://localhost:8080/chat>
 - Contact: <http://localhost:8080/mail>
 - Control Panel: <http://localhost:8080/app>
+- Tracker: <http://localhost:8080/tracker> (in-memory store and a single local user when `DATABASE_URL` and login are unset)
 
 To see the "Configured" states on `/app`, restart with dummy values (presence only; the values are never displayed):
 
 ```bash
-DATABASE_URL=dummy REDIS_URL=dummy go run ./cmd/server
+REDIS_URL=dummy RUSTFS_ENDPOINT=dummy go run ./cmd/server
+```
+
+`DATABASE_URL` must point at a real PostgreSQL server, because the tracker connects to it at startup. To try the PostgreSQL store locally:
+
+```bash
+docker run --rm -d --name tracker-db -e POSTGRES_HOST_AUTH_METHOD=trust -p 5432:5432 postgres:16-alpine
+DATABASE_URL='postgres://postgres@localhost:5432/postgres?sslmode=disable' go run ./cmd/server
 ```
 
 Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://localhost:8080/?theme=dark> / <http://localhost:8080/?theme=light>). Stop the server with `Ctrl+C`.
@@ -91,13 +99,19 @@ golangci-lint run ./...
 govulncheck ./...
 ```
 
+The PostgreSQL store tests are tagged `integration` and need a disposable database (each test creates and drops its own schema):
+
+```bash
+TEST_DATABASE_URL='postgres://postgres@localhost:5432/postgres?sslmode=disable' go test -race -count=1 -tags=integration ./internal/store/postgres/...
+```
+
 ### Continuous Integration
 
 GitHub Actions runs on every push to `main` and every pull request:
 
 | Workflow | Checks |
 | --- | --- |
-| [`ci.yml`](./.github/workflows/ci.yml) | `go mod verify`, tidy and `gofmt` checks, `go vet`, `go test -race -shuffle=on` on Go `1.26` and latest stable (coverage in the job summary), golangci-lint `v2.15.0`, govulncheck, and a Docker build whose container must answer `/healthz` and `/readyz` as a non-root user |
+| [`ci.yml`](./.github/workflows/ci.yml) | `go mod verify`, tidy and `gofmt` checks, `go vet`, `go test -race -shuffle=on` on Go `1.26` and latest stable (coverage in the job summary), golangci-lint `v2.15.0`, govulncheck, PostgreSQL store integration tests against a `postgres:16-alpine` service, and a Docker build whose container must answer `/healthz` and `/readyz` as a non-root user |
 | [`codeql.yml`](./.github/workflows/codeql.yml) | CodeQL `security-extended` for Go and for the workflows themselves, also weekly; results under **Security → Code scanning** |
 
 [`dependabot.yml`](./.github/dependabot.yml) opens weekly update PRs for Go modules, the pinned actions, and the Docker base images. Actions are pinned by commit SHA. Dependabot skips minor and major bumps of `golang` and `alpine` images, because the `1.26` and `3.21` lines are pinned on purpose.
@@ -118,7 +132,7 @@ All runtime configuration is supplied via environment variables. Never commit `.
 | `VK_AUTH_URL` + `VK_AUTH_PATH` | unset | Turns on login for every page except probes and static files. *Injected when "Require authentication" is on* |
 | `VK_APP_URL` | request origin | Public address used to build the login `return_to`. *Injected* |
 | `SESSION_SECRET` | random per process | 32+ byte key that signs login sessions. Set it when running more than one replica, or sessions end on every restart |
-| `DATABASE_URL` | unset | Presence-only status shown on `/app` |
+| `DATABASE_URL` | unset | PostgreSQL store for `/tracker` (migrations run at startup; `/readyz` answers `503` while the database is unreachable). Unset = in-memory store that is lost on restart. The value is never logged or displayed |
 | `REDIS_URL` | unset | Presence-only status shown on `/app` |
 | `RUSTFS_*` | unset | Presence-only status shown on `/app` |
 

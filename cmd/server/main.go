@@ -18,6 +18,9 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/server"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/postgres"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 	"github.com/okan-ceng/faculty-pcb-showcase/web"
 )
 
@@ -60,12 +63,32 @@ func run(
 		)
 	}
 
+	var (
+		trackerStore tracker.Store
+		ready        handler.ReadinessChecker
+		storeKind    = handler.StoreMemory
+	)
+	if databaseURL := cfg.DatabaseURL(); databaseURL != "" {
+		pg, err := postgres.Open(ctx, databaseURL, logger)
+		if err != nil {
+			return fmt.Errorf("opening tracker database: %w", err)
+		}
+		defer pg.Close()
+		trackerStore, ready, storeKind = pg, pg, handler.StorePostgres
+	} else {
+		logger.WarnContext(ctx, "database url unset", "effect", "tracker data is kept in memory and lost on restart")
+		trackerStore = memory.New()
+	}
+
 	h, err := handler.New(handler.Deps{
 		Assets:     web.Assets,
 		Components: cfg.Components(),
 		Chat:       chatSvc,
 		Mail:       mailSvc,
 		Auth:       authSvc,
+		Tracker:    tracker.NewService(trackerStore),
+		Ready:      ready,
+		StoreKind:  storeKind,
 		Logger:     logger,
 	})
 	if err != nil {
@@ -101,6 +124,7 @@ func run(
 			"auth_enabled", authSvc.IsEnabled(),
 			"llm_configured", chatSvc.IsConfigured(),
 			"mail_configured", mailSvc.IsConfigured(),
+			"tracker_store", storeKind,
 		)
 		if serveErr := srv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			errCh <- serveErr

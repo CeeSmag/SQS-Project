@@ -2,12 +2,15 @@ package handler
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"net/http"
 	"net/url"
+	"time"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 )
 
 type homeView struct {
@@ -45,7 +48,12 @@ type appView struct {
 	Components      []componentRow
 	ConfiguredCount int
 	TotalCount      int
+	StoreKind       string
 }
+
+// readyTimeout bounds the dependency check inside /readyz, well under the
+// platform probe timeout.
+const readyTimeout = 800 * time.Millisecond
 
 // Healthz responds 200 OK for container liveness probes.
 func (h *Handler) Healthz(w http.ResponseWriter, r *http.Request) {
@@ -56,9 +64,25 @@ func (h *Handler) Healthz(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Readyz responds 200 OK for platform readiness probes.
+// Readyz responds 200 OK for platform readiness probes, or 503 while a
+// configured dependency (the tracker database) does not answer, so the
+// platform stops routing traffic to a replica that cannot serve it.
 func (h *Handler) Readyz(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+
+	if h.ready != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), readyTimeout)
+		defer cancel()
+		if err := h.ready.Ping(ctx); err != nil {
+			h.logger.WarnContext(r.Context(), "readiness check failed", "err", err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			if _, writeErr := w.Write([]byte(`{"status":"unavailable"}`)); writeErr != nil {
+				h.logger.ErrorContext(r.Context(), "writing readyz response failed", "err", writeErr)
+			}
+			return
+		}
+	}
+
 	w.WriteHeader(http.StatusOK)
 	if _, err := w.Write([]byte(`{"status":"ready"}`)); err != nil {
 		h.logger.ErrorContext(r.Context(), "writing readyz response failed", "err", err)
@@ -261,6 +285,7 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 		Components:      rows,
 		ConfiguredCount: configured,
 		TotalCount:      len(rows),
+		StoreKind:       h.storeKind,
 	})
 }
 
@@ -291,9 +316,10 @@ func (h *Handler) AuthCallback(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
 	next := service.SanitizeNext(query.Get("next"))
 
-	err := h.auth.CompleteLogin(r.Context(), w, r, query.Get("code"))
+	identity, err := h.auth.CompleteLogin(r.Context(), w, r, query.Get("code"))
 	switch {
 	case err == nil:
+		h.recordLogin(r, identity)
 		// security: SanitizeNext returns a constant page route from a fixed list.
 		http.Redirect(w, r, next, http.StatusFound) //nolint:gosec // G710: next is a constant from the SanitizeNext allowlist
 	case errors.Is(err, service.ErrLoginRejected):
@@ -319,4 +345,21 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 	// security: the redirect host comes from operator-set VK_AUTH_URL; return_to
 	// is the app's own origin.
 	http.Redirect(w, r, h.auth.LogoutURL(r), http.StatusSeeOther) //nolint:gosec // G710: target host is server config
+}
+
+// recordLogin stores the signed-in user for the tracker's member lookup. A
+// failure is logged and does not block the login: the user row is created
+// bare when they first create a project, and refreshed at the next login.
+func (h *Handler) recordLogin(r *http.Request, identity service.Identity) {
+	if h.tracker == nil {
+		return
+	}
+	err := h.tracker.RecordLogin(r.Context(), tracker.User{
+		Key:   identity.UserKey,
+		Email: identity.Email,
+		Name:  identity.Name,
+	})
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "recording login failed", "err", err)
+	}
 }

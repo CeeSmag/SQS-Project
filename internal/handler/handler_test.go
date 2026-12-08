@@ -18,7 +18,9 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/theme"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 	"github.com/okan-ceng/faculty-pcb-showcase/web"
 )
 
@@ -127,19 +129,36 @@ func copyFS(t *testing.T, src fs.FS) fstest.MapFS {
 	return out
 }
 
+// fakeReady is a scripted ReadinessChecker.
+type fakeReady struct{ err error }
+
+func (f fakeReady) Ping(context.Context) error { return f.err }
+
 func TestHandler_HealthzAndReadyz(t *testing.T) {
 	t.Parallel()
 
-	h := newTestHandler(t, handler.Deps{})
+	healthy := newTestHandler(t, handler.Deps{Ready: fakeReady{}})
+	noDeps := newTestHandler(t, handler.Deps{})
+	dbDown := newTestHandler(t, handler.Deps{Ready: fakeReady{err: errors.New("dial tcp 10.0.0.5:5432: refused")}})
 
 	for _, tc := range []struct {
-		name string
-		fn   http.HandlerFunc
-		path string
-		want string
+		name       string
+		fn         http.HandlerFunc
+		path       string
+		wantStatus int
+		want       string
 	}{
-		{name: "healthz returns 200", fn: h.Healthz, path: "/healthz", want: `"ok"`},
-		{name: "readyz returns 200", fn: h.Readyz, path: "/readyz", want: `"ready"`},
+		{name: "healthz returns 200", fn: noDeps.Healthz, path: "/healthz", wantStatus: http.StatusOK, want: `"ok"`},
+		{name: "readyz returns 200 without dependencies", fn: noDeps.Readyz, path: "/readyz", wantStatus: http.StatusOK, want: `"ready"`},
+		{name: "readyz returns 200 when database answers", fn: healthy.Readyz, path: "/readyz", wantStatus: http.StatusOK, want: `"ready"`},
+		{
+			name:       "readyz returns 503 when database is down",
+			fn:         dbDown.Readyz,
+			path:       "/readyz",
+			wantStatus: http.StatusServiceUnavailable,
+			want:       `"unavailable"`,
+		},
+		{name: "healthz stays 200 when database is down", fn: dbDown.Healthz, path: "/healthz", wantStatus: http.StatusOK, want: `"ok"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -148,11 +167,15 @@ func TestHandler_HealthzAndReadyz(t *testing.T) {
 			rec := httptest.NewRecorder()
 			tc.fn(rec, req)
 
-			if rec.Code != http.StatusOK {
-				t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
+			if rec.Code != tc.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.wantStatus)
 			}
-			if !strings.Contains(rec.Body.String(), tc.want) {
-				t.Errorf("body = %q, want substring %q", rec.Body.String(), tc.want)
+			body := rec.Body.String()
+			if !strings.Contains(body, tc.want) {
+				t.Errorf("body = %q, want substring %q", body, tc.want)
+			}
+			if strings.Contains(body, "10.0.0.5") {
+				t.Errorf("body = %q leaks the dependency error", body)
 			}
 		})
 	}
@@ -658,23 +681,68 @@ func TestHandler_AppSummaryCounts(t *testing.T) {
 	}
 }
 
+func TestHandler_AppShowsTrackerStore(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		storeKind string
+		want      string
+		wantNot   string
+	}{
+		{name: "postgres store", storeKind: handler.StorePostgres, want: "PostgreSQL", wantNot: "lost on restart"},
+		{name: "memory store warns about restarts", storeKind: handler.StoreMemory, want: "data is lost on restart"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			h := newTestHandler(t, handler.Deps{StoreKind: tt.storeKind})
+			rec := httptest.NewRecorder()
+			h.App(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/app?lang=en", nil))
+
+			body := rec.Body.String()
+			if !strings.Contains(body, tt.want) {
+				t.Errorf("/app missing %q", tt.want)
+			}
+			if tt.wantNot != "" && strings.Contains(body, tt.wantNot) {
+				t.Errorf("/app unexpectedly contains %q", tt.wantNot)
+			}
+		})
+	}
+}
+
 // fakeAuth is a scripted AuthProvider for handler-level login tests.
 type fakeAuth struct {
 	isEnabled   bool
+	userKey     string
+	identity    service.Identity
 	completeErr error
 	gotCode     string
 	isCleared   bool
 }
 
 func (f *fakeAuth) IsEnabled() bool                    { return f.isEnabled }
-func (f *fakeAuth) IsAuthenticated(*http.Request) bool { return false }
+func (f *fakeAuth) IsAuthenticated(*http.Request) bool { return f.userKey != "" }
+func (f *fakeAuth) UserKey(*http.Request) (string, bool) {
+	return f.userKey, f.userKey != ""
+}
 func (f *fakeAuth) LoginURL(_ *http.Request, next string) string {
 	return "https://sso.example/login?next=" + url.QueryEscape(next)
 }
 func (f *fakeAuth) LogoutURL(*http.Request) string { return "https://sso.example/logout" }
-func (f *fakeAuth) CompleteLogin(_ context.Context, _ http.ResponseWriter, _ *http.Request, code string) error {
+func (f *fakeAuth) CompleteLogin(
+	_ context.Context,
+	_ http.ResponseWriter,
+	_ *http.Request,
+	code string,
+) (service.Identity, error) {
 	f.gotCode = code
-	return f.completeErr
+	if f.completeErr != nil {
+		return service.Identity{}, f.completeErr
+	}
+	return f.identity, nil
 }
 func (f *fakeAuth) ClearSession(http.ResponseWriter, *http.Request) { f.isCleared = true }
 
@@ -795,6 +863,36 @@ func TestHandler_AuthCallback(t *testing.T) {
 				t.Error("callback response leaks internal error details")
 			}
 		})
+	}
+}
+
+func TestHandler_AuthCallbackRecordsLogin(t *testing.T) {
+	t.Parallel()
+
+	svc := tracker.NewService(memory.New())
+	auth := &fakeAuth{
+		isEnabled: true,
+		identity:  service.Identity{UserKey: "idp:ada", Email: "ada@example.edu", Name: "Ada"},
+	}
+	h := newTestHandler(t, handler.Deps{Auth: auth, Tracker: svc})
+
+	rec := httptest.NewRecorder()
+	h.AuthCallback(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/auth/callback?code=abc&next=/tracker", nil))
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/tracker" {
+		t.Fatalf("got %d -> %q, want 302 -> /tracker", rec.Code, rec.Header().Get("Location"))
+	}
+
+	ada := tracker.Actor{UserKey: "idp:ada"}
+	project, err := svc.CreateProject(t.Context(), ada, tracker.ProjectInput{Name: "Check"})
+	if err != nil {
+		t.Fatalf("CreateProject() error = %v", err)
+	}
+	detail, err := svc.Project(t.Context(), ada, project.ID)
+	if err != nil {
+		t.Fatalf("Project() error = %v", err)
+	}
+	if len(detail.Members) != 1 || detail.Members[0].Email != "ada@example.edu" || detail.Members[0].Name != "Ada" {
+		t.Errorf("members = %+v, want Ada's recorded email and name", detail.Members)
 	}
 }
 

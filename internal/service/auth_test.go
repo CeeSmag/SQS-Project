@@ -80,7 +80,7 @@ func loginAs(t *testing.T, svc *service.AuthService) *http.Cookie {
 
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, service.CallbackPath+"?code=abc", nil)
-	if err := svc.CompleteLogin(t.Context(), rec, req, "abc"); err != nil {
+	if _, err := svc.CompleteLogin(t.Context(), rec, req, "abc"); err != nil {
 		t.Fatalf("CompleteLogin() unexpected error = %v", err)
 	}
 	for _, c := range rec.Result().Cookies() {
@@ -144,6 +144,9 @@ func TestAuthService_DisabledByDefault(t *testing.T) {
 	}
 	if got := svc.LogoutURL(req); got != "/" {
 		t.Errorf("LogoutURL() = %q, want %q", got, "/")
+	}
+	if key, ok := svc.UserKey(req); ok || key != "" {
+		t.Errorf("UserKey() = %q, %v; want no user when auth is disabled", key, ok)
 	}
 }
 
@@ -229,6 +232,37 @@ func TestAuthService_SessionExpires(t *testing.T) {
 	})
 }
 
+func TestAuthService_UserKey(t *testing.T) {
+	t.Parallel()
+
+	issuer := service.NewAuthService(enabledAuthConfig(), fakeProxy(http.StatusOK, `{"user_key":"`+testUserKey+`"}`, nil))
+	valid := loginAs(t, issuer)
+	payload, sig, _ := strings.Cut(valid.Value, ".")
+
+	tests := []struct {
+		name    string
+		cookie  *http.Cookie
+		wantKey string
+		wantOK  bool
+	}{
+		{name: "valid session returns its user", cookie: valid, wantKey: testUserKey, wantOK: true},
+		{name: "no cookie returns no user"},
+		{name: "tampered cookie returns no user", cookie: &http.Cookie{Name: service.SessionCookieName, Value: payload + "x." + sig}},
+	}
+
+	replica := service.NewAuthService(enabledAuthConfig(), nil)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			key, ok := replica.UserKey(requestWithCookie(t, tt.cookie))
+			if key != tt.wantKey || ok != tt.wantOK {
+				t.Errorf("UserKey() = %q, %v; want %q, %v", key, ok, tt.wantKey, tt.wantOK)
+			}
+		})
+	}
+}
+
 func TestAuthService_LoginURL(t *testing.T) {
 	t.Parallel()
 
@@ -308,14 +342,16 @@ func TestAuthService_CompleteLogin(t *testing.T) {
 		wantAnyErr  bool
 		wantSession bool
 		wantCalls   int
+		wantUser    service.Identity
 	}{
 		{
 			name:        "valid code creates a session",
 			code:        "abc",
 			status:      http.StatusOK,
-			body:        `{"user_key":"` + testUserKey + `","email":"alice@example.com"}`,
+			body:        `{"user_key":"` + testUserKey + `","email":"alice@example.com","name":"Alice"}`,
 			wantSession: true,
 			wantCalls:   1,
+			wantUser:    service.Identity{UserKey: testUserKey, Email: "alice@example.com", Name: "Alice"},
 		},
 		{
 			name:      "missing user_key creates no session",
@@ -367,7 +403,10 @@ func TestAuthService_CompleteLogin(t *testing.T) {
 
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, service.CallbackPath, nil)
-			err := svc.CompleteLogin(t.Context(), rec, req, tt.code)
+			identity, err := svc.CompleteLogin(t.Context(), rec, req, tt.code)
+			if identity != tt.wantUser {
+				t.Errorf("CompleteLogin() identity = %+v, want %+v", identity, tt.wantUser)
+			}
 
 			switch {
 			case tt.wantErr != nil:
@@ -422,6 +461,8 @@ func TestSanitizeNext(t *testing.T) {
 		{name: "allows chat page", raw: "/chat", want: "/chat"},
 		{name: "allows mail page", raw: "/mail", want: "/mail"},
 		{name: "allows app page", raw: "/app", want: "/app"},
+		{name: "allows tracker page", raw: "/tracker", want: "/tracker"},
+		{name: "tracker subpage returns to root", raw: "/tracker/projects/7", want: "/"},
 		{name: "drops query string", raw: "/chat?lang=en", want: "/chat"},
 		{name: "trims surrounding spaces", raw: "  /app  ", want: "/app"},
 		{name: "empty defaults to root", raw: "", want: "/"},

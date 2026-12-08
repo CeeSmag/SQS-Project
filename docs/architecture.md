@@ -8,7 +8,11 @@ internal/config/    -> Typed env-var loading & presence-only Component status (z
 internal/i18n/      -> Turkish (default) and English catalog, query/cookie resolution
 internal/theme/     -> light/dark choice from ?theme= or the theme cookie (unset = follow the OS)
 internal/service/   -> VibeHub integrations: ChatService (AI gateway, VK_LLM_*), MailService (mail gateway, VK_MAIL_*), AuthService (login proxy, VK_AUTH_*)
-internal/handler/   -> Thin HTTP handlers consuming small interfaces (ChatClient, MailSender, AuthProvider)
+internal/tracker/   -> Tracker domain: types, roles, validation, status rules, Service (permission checks), Store interfaces
+internal/tracker/trackertest/ -> Store contract tests shared by every Store implementation
+internal/store/memory/   -> In-memory tracker Store (tests, and local runs without DATABASE_URL)
+internal/store/postgres/ -> pgxpool tracker Store, embedded numbered SQL migrations applied at startup
+internal/handler/   -> Thin HTTP handlers consuming small interfaces (ChatClient, MailSender, AuthProvider, Tracker, ReadinessChecker)
 internal/server/    -> Go 1.22+ ServeMux routing, security headers, logging, panic recovery, optional SSO middleware
 web/                -> Embedded html/template views and self-hosted fonts/CSS/JS/SVGs (//go:embed)
 ```
@@ -20,33 +24,44 @@ Incoming HTTP Request
   └─▶ recoverMiddleware (catches panics, logs once, returns 500)
         └─▶ loggingMiddleware (structured JSON slog with method/path/status/duration_ms)
               └─▶ securityHeadersMiddleware (CSP default-src 'self', nosniff, DENY, Referrer-Policy)
+                    └─▶ http.CrossOriginProtection (cross-site POST/PUT/DELETE → 403; GET/HEAD pass)
                     └─▶ root http.ServeMux
                           ├── GET /healthz         ──▶ 200 OK (bypasses auth)
-                          ├── GET /readyz          ──▶ 200 OK (bypasses auth)
+                          ├── GET /readyz          ──▶ 200, or 503 when the tracker database does not answer (bypasses auth)
                           ├── GET /static/*        ──▶ embedded self-hosted assets
                           ├── GET /login, /logout  ──▶ SSO flow routes
                           ├── GET /auth/callback   ──▶ one-time code → signed session cookie
                           └── /                    ──▶ optional authMiddleware (only if VK_AUTH_URL & VK_AUTH_PATH set;
                                                         page loads → /login, other requests → 401)
-                                                        └── appMux (/, /chat, /mail, /app)
+                                                        └── appMux (/, /chat, /mail, /app, /tracker…)
 ```
+
+## Tracker
+
+- `tracker.Service` is the only way handlers reach tracker data. Every call takes an `Actor` (the signed-in `user_key`, or `tracker.LocalUserKey` when login is off) and checks membership first: a non-member gets `ErrNotFound`, so project ids do not reveal which projects exist; a member whose role may not act gets `ErrForbidden`. Handlers map these to `404` and `403`, `ValidationError` to `422`, and anything else to a logged `503`.
+- The status rules live in `tracker/status.go` as pure functions: any failed step fails a test, all passed steps pass it, otherwise it has not run; any failed test fails a requirement, all passed tests verify it, otherwise it is waiting.
+- `tracker.Store` is defined next to its consumer. `store/memory` and `store/postgres` both pass the same contract suite (`trackertest.StoreContract`); the postgres run needs `-tags=integration` and `TEST_DATABASE_URL`, and uses a throwaway schema per test.
+- `store/postgres` embeds `migrations/NNNN_label.up.sql`. At startup `postgres.Open` waits up to 60 s for the database, takes a PostgreSQL advisory lock, and applies each missing version in its own transaction, recording it in `schema_migrations`. Queries are parameterized; `pgx.ErrNoRows` becomes `tracker.ErrNotFound`.
+- `cmd/server` picks the store: PostgreSQL when `DATABASE_URL` is set, otherwise memory with a startup warning. The database URL is never logged; a parse failure reports only `ErrInvalidURL`.
+- Users come from the VibeHub login: `AuthService.CompleteLogin` returns the identity and the callback upserts it. A failed upsert is logged and does not block sign-in.
 
 ## Login Sessions
 
 - The VibeHub edge does not authenticate requests for the app, so the app owns the session. After the login proxy returns `?code=`, `AuthService.CompleteLogin` posts it to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/token` and stores only `user_key` and an expiry in a cookie signed with HMAC-SHA256.
 - Signed cookies need no shared store: every replica with the same `SESSION_SECRET` verifies them, which keeps the service stateless. No request header is ever treated as proof of identity.
-- After login the browser returns only to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`). `SanitizeNext` returns a constant from that list, never request text, so the redirect cannot be steered off-site; a router test keeps the list in step with the registered pages.
+- After login the browser returns only to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`, `/tracker`). `SanitizeNext` returns a constant from that list, never request text, so the redirect cannot be steered off-site; a router test keeps the list in step with the registered pages.
 
 ## Stateless Container Design
 
+- The only state is the optional PostgreSQL database behind `DATABASE_URL`; nothing is written to container disk.
 - All HTML templates, self-hosted `Red Hat Display` & `Red Hat Text` WOFF2 fonts, CSS, JS, and original SVG artwork are compiled into the Go binary via `//go:embed`.
 - Multi-stage `Dockerfile` (`golang:1.26-alpine` → pinned `alpine:3.21`, packages upgraded at build time so the VibeHub image scan sees current 3.21 fixes) runs as the non-root `nonroot` user and group (`USER 65532:65532`), exposes `8080`, and probes `/healthz`.
 - `SIGTERM` triggers `http.Server.Shutdown` with a 20-second deadline to drain active requests cleanly.
 
 ## Continuous Integration
 
-- `ci.yml` mirrors the local gates (`go vet`, `go test -race`, golangci-lint, govulncheck) and adds a container check: it builds the `Dockerfile`, runs the image, and requires `200` from `/healthz` and `/readyz` and a non-zero UID.
-- gosec runs inside golangci-lint. Test files are excluded only for G101 (dummy secrets that prove `/app` never leaks them) and G124 (hand-built request cookies). Production suppressions are inline `//nolint:gosec` with the reason: cookie `Secure` follows the request scheme, and the SSO redirect host comes from `VK_AUTH_URL` while `next` is reduced by `SanitizeNext` to a fixed allowlist of page routes (`/`, `/chat`, `/mail`, `/app`).
+- `ci.yml` mirrors the local gates (`go vet`, `go test -race`, golangci-lint, govulncheck) and adds a container check: it builds the `Dockerfile`, runs the image, and requires `200` from `/healthz` and `/readyz` and a non-zero UID. An `integration` job runs the PostgreSQL store tests against a `postgres:16-alpine` service container.
+- gosec runs inside golangci-lint. Test files are excluded only for G101 (dummy secrets that prove `/app` never leaks them) and G124 (hand-built request cookies). Production suppressions are inline `//nolint:gosec` with the reason: cookie `Secure` follows the request scheme, and the SSO redirect host comes from `VK_AUTH_URL` while `next` is reduced by `SanitizeNext` to a fixed allowlist of page routes (`/`, `/chat`, `/mail`, `/app`, `/tracker`).
 - `codeql.yml` uploads CodeQL results to code scanning; `dependabot.yml` keeps modules, actions, and base images current, but ignores minor and major `golang`/`alpine` image bumps so the pinned `1.26` and `3.21` lines only move by a deliberate change.
 
 ## Front-End Structure

@@ -115,12 +115,27 @@ func (a *AuthService) IsAuthenticated(r *http.Request) bool {
 		return true
 	}
 
+	_, ok := a.UserKey(r)
+	return ok
+}
+
+// UserKey returns the VibeHub user_key from the request's valid, unexpired
+// session cookie. It reports false when login is off or the cookie is missing,
+// forged, tampered with, or expired.
+func (a *AuthService) UserKey(r *http.Request) (string, bool) {
+	if !a.cfg.IsEnabled() {
+		return "", false
+	}
+
 	cookie, err := r.Cookie(SessionCookieName)
 	if err != nil {
-		return false
+		return "", false
 	}
-	_, ok := a.verify(cookie.Value, time.Now())
-	return ok
+	claims, ok := a.verify(cookie.Value, time.Now())
+	if !ok {
+		return "", false
+	}
+	return claims.UserKey, true
 }
 
 // LoginURL returns the platform login page address. return_to points at
@@ -153,20 +168,26 @@ func (a *AuthService) LogoutURL(r *http.Request) string {
 }
 
 // CompleteLogin exchanges the one-time code from the login proxy callback and,
-// on success, sets the signed session cookie. It returns ErrLoginRejected when
-// the proxy refuses the code or omits user_key; other errors are transport or
-// protocol failures.
-func (a *AuthService) CompleteLogin(ctx context.Context, w http.ResponseWriter, r *http.Request, code string) error {
+// on success, sets the signed session cookie and returns the signed-in
+// identity. It returns ErrLoginRejected when the proxy refuses the code or
+// omits user_key; other errors are transport or protocol failures. With login
+// off it does nothing and returns a zero Identity.
+func (a *AuthService) CompleteLogin(
+	ctx context.Context,
+	w http.ResponseWriter,
+	r *http.Request,
+	code string,
+) (Identity, error) {
 	if !a.cfg.IsEnabled() {
-		return nil
+		return Identity{}, nil
 	}
 	if strings.TrimSpace(code) == "" {
-		return ErrLoginRejected
+		return Identity{}, ErrLoginRejected
 	}
 
 	identity, err := a.exchange(ctx, code)
 	if err != nil {
-		return err
+		return Identity{}, err
 	}
 
 	expiresAt := time.Now().Add(SessionLifetime)
@@ -175,7 +196,7 @@ func (a *AuthService) CompleteLogin(ctx context.Context, w http.ResponseWriter, 
 		ExpiresAt: expiresAt.Unix(),
 	})
 	if err != nil {
-		return err
+		return Identity{}, err
 	}
 
 	// security: Secure follows the request scheme so plain-HTTP local runs keep
@@ -189,7 +210,7 @@ func (a *AuthService) CompleteLogin(ctx context.Context, w http.ResponseWriter, 
 		SameSite: http.SameSiteLaxMode,
 		Secure:   isHTTPS(r),
 	})
-	return nil
+	return identity, nil
 }
 
 // ClearSession expires the local session cookie.
@@ -337,6 +358,8 @@ func SanitizeNext(raw string) string {
 		return "/mail"
 	case "/app":
 		return "/app"
+	case "/tracker":
+		return "/tracker"
 	default:
 		return "/"
 	}
