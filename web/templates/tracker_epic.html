@@ -1,0 +1,69 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="panel">
+      <p class="eyebrow-code">{{.Epic.Code}} · <span class="priority-badge priority-{{.Epic.Priority.Code}}">{{.T.Tracker.PriorityName .Epic.Priority.Code}}</span>
+        {{if .Epic.IsArchived}}<span class="tag">{{.T.Tracker.Archived}}</span>{{end}}</p>
+      <h2 class="panel-title">{{.Epic.Title}}</h2>
+      {{with .Epic.Description}}<p class="text-block">{{.}}</p>{{end}}
+
+      <h3 class="form-title">{{.T.Tracker.RequirementsHeading}}</h3>
+      {{if .Requirements}}
+      <ul class="item-list" role="list">
+        {{range .Requirements}}
+        <li>
+          <span class="code">{{.Code}}</span>
+          <a href="/tracker/projects/{{$.Project.ID}}/requirements/{{.ID}}">{{.Title}}</a>
+          <span class="req-status req-{{.Status.Code}}">{{$.T.Tracker.StatusName .Status.Code}}</span>
+          {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty-note">{{.T.Tracker.NoRequirementsInEpic}}</p>
+      {{end}}
+      <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/requirements?epic={{.Epic.ID}}">{{.T.Tracker.OpenRequirements}}</a></p>
+    </div>
+
+    {{if .Can.ManageEpics}}
+    <aside class="panel panel-muted">
+      {{if not .Epic.IsArchived}}
+      <h2 class="panel-title">{{.T.Tracker.EditEpic}}</h2>
+      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/epics/{{.Epic.ID}}">
+        <div class="field">
+          <label for="epic-title">{{.T.Tracker.TitleLabel}}</label>
+          <input id="epic-title" name="title" type="text" maxlength="120" required value="{{.Form.Value "epic" "title"}}"
+            {{with .Form.Error "epic" "title"}}aria-invalid="true" aria-describedby="epic-title-error"{{end}}>
+          {{with .Form.Error "epic" "title"}}<div id="epic-title-error" class="field-error" role="alert">{{.}}</div>{{end}}
+        </div>
+        <div class="field">
+          <label for="epic-priority">{{.T.Tracker.PriorityLabel}}</label>
+          <select id="epic-priority" name="priority">
+            {{range .PriorityCodes}}<option value="{{.}}"{{if eq . ($.Form.Value "epic" "priority")}} selected{{end}}>{{$.T.Tracker.PriorityName .}}</option>{{end}}
+          </select>
+          {{with .Form.Error "epic" "priority"}}<div class="field-error" role="alert">{{.}}</div>{{end}}
+        </div>
+        <div class="field">
+          <label for="epic-description">{{.T.Tracker.DescriptionLabel}}</label>
+          <textarea id="epic-description" name="description" rows="4" maxlength="2000"
+            {{with .Form.Error "epic" "description"}}aria-invalid="true" aria-describedby="epic-description-error"{{end}}>{{.Form.Value "epic" "description"}}</textarea>
+          {{with .Form.Error "epic" "description"}}<div id="epic-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
+        </div>
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+        </div>
+      </form>
+      <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/epics/{{.Epic.ID}}/archive">
+        <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ArchiveButton}}</button>
+      </form>
+      {{else}}
+      <form method="POST" action="/tracker/projects/{{.Project.ID}}/epics/{{.Epic.ID}}/restore">
+        <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
+      </form>
+      {{end}}
+    </aside>
+    {{end}}
+  </div>
+</section>
+{{end}}

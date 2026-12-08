@@ -1,0 +1,96 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="panel">
+      <h2 class="panel-title">{{.T.Tracker.RequirementsHeading}}</h2>
+      <form class="filter-bar" method="GET" action="/tracker/projects/{{.Project.ID}}/requirements" role="search">
+        <div class="field">
+          <label for="filter-q">{{.T.Tracker.SearchLabel}}</label>
+          <input id="filter-q" name="q" type="search" maxlength="200" value="{{.Filter.Query}}">
+        </div>
+        <div class="field">
+          <label for="filter-epic">{{.T.Tracker.EpicLabel}}</label>
+          <select id="filter-epic" name="epic">
+            <option value="">{{.T.Tracker.AnyOption}}</option>
+            {{range .Epics}}<option value="{{.ID}}"{{if eq .ID $.Filter.EpicID}} selected{{end}}>{{.Code}} {{.Title}}</option>{{end}}
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-priority">{{.T.Tracker.PriorityLabel}}</label>
+          <select id="filter-priority" name="priority">
+            <option value="">{{.T.Tracker.AnyOption}}</option>
+            {{range .PriorityCodes}}<option value="{{.}}"{{if eq . $.Filter.Priority}} selected{{end}}>{{$.T.Tracker.PriorityName .}}</option>{{end}}
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-status">{{.T.Tracker.StatusLabel}}</label>
+          <select id="filter-status" name="status">
+            <option value="">{{.T.Tracker.AnyOption}}</option>
+            {{range .StatusCodes}}<option value="{{.}}"{{if eq . $.Filter.Status}} selected{{end}}>{{$.T.Tracker.StatusName .}}</option>{{end}}
+          </select>
+        </div>
+        <label class="check">
+          <input type="checkbox" name="archived" value="1"{{if .Filter.Archived}} checked{{end}}>
+          <span>{{.T.Tracker.ShowArchived}}</span>
+        </label>
+        <div class="filter-actions">
+          <button class="btn btn-sm" type="submit">{{.T.Tracker.FilterButton}}</button>
+          {{if .Filter.IsFiltered}}<a class="btn btn-quiet btn-sm" href="/tracker/projects/{{.Project.ID}}/requirements">{{.T.Tracker.ClearFilter}}</a>{{end}}
+        </div>
+      </form>
+
+      {{if .Items}}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.T.Tracker.ColCode}}</th>
+              <th scope="col">{{.T.Tracker.ColTitle}}</th>
+              <th scope="col">{{.T.Tracker.ColEpic}}</th>
+              <th scope="col">{{.T.Tracker.ColPriority}}</th>
+              <th scope="col">{{.T.Tracker.ColStatus}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Items}}
+            <tr{{if .IsArchived}} class="is-archived"{{end}}>
+              <td class="code">{{.Code}}</td>
+              <th scope="row">
+                <a href="/tracker/projects/{{$.Project.ID}}/requirements/{{.ID}}">{{.Title}}</a>
+                {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
+              </th>
+              <td><a href="/tracker/projects/{{$.Project.ID}}/epics/{{.Epic.ID}}">{{.Epic.Code}}</a></td>
+              <td><span class="priority-badge priority-{{.Priority.Code}}">{{$.T.Tracker.PriorityName .Priority.Code}}</span></td>
+              <td><span class="req-status req-{{.Status.Code}}">{{$.T.Tracker.StatusName .Status.Code}}</span></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else if .Filter.IsFiltered}}
+      <p class="empty-note">{{.T.Tracker.NoMatches}}</p>
+      {{else}}
+      <p class="empty-note">{{.T.Tracker.NoRequirements}}</p>
+      {{end}}
+    </div>
+
+    {{if .Can.EditRequirements}}
+    <aside class="panel panel-muted" aria-labelledby="new-requirement-title">
+      <h2 id="new-requirement-title" class="panel-title">{{.T.Tracker.NewRequirement}}</h2>
+      {{if .EpicChoices}}
+      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements">
+        {{template "requirement-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateRequirementButton}}</span></button>
+        </div>
+      </form>
+      {{else}}
+      <p class="empty-note">{{.T.Tracker.NeedEpicFirst}}</p>
+      {{end}}
+    </aside>
+    {{end}}
+  </div>
+</section>
+{{end}}
+

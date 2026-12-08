@@ -94,3 +94,83 @@ func DeriveRequirementStatus(tests []TestStatus) RequirementStatus {
 	}
 	return RequirementWaiting
 }
+
+// Code returns the stable code of the outcome ("not_run", "passed", "failed"),
+// or "" when unknown.
+func (o StepOutcome) Code() string {
+	switch o {
+	case StepNotRun:
+		return "not_run"
+	case StepPassed:
+		return "passed"
+	case StepFailed:
+		return "failed"
+	default:
+		return ""
+	}
+}
+
+// ParseStepOutcome converts a code back into a StepOutcome; unknown codes
+// return StepUnknown.
+func ParseStepOutcome(code string) StepOutcome {
+	switch code {
+	case "not_run":
+		return StepNotRun
+	case "passed":
+		return StepPassed
+	case "failed":
+		return StepFailed
+	default:
+		return StepUnknown
+	}
+}
+
+// Code returns the stable code of the test status ("not_run", "passed",
+// "failed"), or "" when unknown.
+func (s TestStatus) Code() string {
+	switch s {
+	case TestNotRun:
+		return "not_run"
+	case TestPassed:
+		return "passed"
+	case TestFailed:
+		return "failed"
+	default:
+		return ""
+	}
+}
+
+// RequirementStatuses lists the requirement statuses in board order.
+func RequirementStatuses() []RequirementStatus {
+	return []RequirementStatus{RequirementWaiting, RequirementFailed, RequirementVerified}
+}
+
+// Code returns the stable code of the requirement status ("waiting",
+// "verified", "failed"), or "" when unknown.
+func (s RequirementStatus) Code() string {
+	switch s {
+	case RequirementWaiting:
+		return "waiting"
+	case RequirementVerified:
+		return "verified"
+	case RequirementFailed:
+		return "failed"
+	default:
+		return ""
+	}
+}
+
+// ParseRequirementStatus converts a code back into a RequirementStatus;
+// unknown codes return RequirementUnknown.
+func ParseRequirementStatus(code string) RequirementStatus {
+	switch code {
+	case "waiting":
+		return RequirementWaiting
+	case "verified":
+		return RequirementVerified
+	case "failed":
+		return RequirementFailed
+	default:
+		return RequirementUnknown
+	}
+}

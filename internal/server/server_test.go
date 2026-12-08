@@ -285,6 +285,50 @@ func TestServer_TrackerRequiresLogin(t *testing.T) {
 	}
 }
 
+func TestServer_TrackerAPI(t *testing.T) {
+	t.Parallel()
+
+	t.Run("api without session answers 401", func(t *testing.T) {
+		t.Parallel()
+		router := buildTestRouter(t, ssoConfig())
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/projects/1/requirements", nil)
+		req.Header.Set("Accept", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("status = %d, want 401", rec.Code)
+		}
+	})
+
+	tests := []struct {
+		name       string
+		header     map[string]string
+		wantStatus int
+	}{
+		// Project 1 does not exist yet, so an accepted request reaches the
+		// handler and answers 404; a rejected one stops at 403.
+		{name: "api client delete reaches the handler", wantStatus: http.StatusNotFound},
+		{name: "cross-site browser delete is rejected", header: map[string]string{"Sec-Fetch-Site": "cross-site"}, wantStatus: http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			router := buildTestRouter(t, config.Auth{})
+
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodDelete, "/api/v1/projects/1/requirements/1", nil)
+			for k, v := range tt.header {
+				req.Header.Set(k, v)
+			}
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != tt.wantStatus {
+				t.Errorf("DELETE status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
 func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {
 	t.Parallel()
 

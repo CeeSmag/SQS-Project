@@ -139,34 +139,199 @@ func TestService_Project(t *testing.T) {
 	}
 }
 
-func TestRole_CodeRoundTrip(t *testing.T) {
+func TestService_UpdateProject(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name string
-		role tracker.Role
-		code string
+		name       string
+		actor      tracker.Actor
+		input      tracker.ProjectInput
+		archived   bool
+		wantErr    error
+		wantReason string
 	}{
-		{name: "manager", role: tracker.RoleManager, code: "pm"},
-		{name: "analyst", role: tracker.RoleAnalyst, code: "analyst"},
-		{name: "qa", role: tracker.RoleQA, code: "qa"},
-		{name: "unknown", role: tracker.RoleUnknown, code: ""},
+		{name: "manager renames", actor: ada, input: tracker.ProjectInput{Name: " Renamed ", Description: "New"}},
+		{name: "analyst is forbidden", actor: bob, input: tracker.ProjectInput{Name: "X"}, wantErr: tracker.ErrForbidden},
+		{name: "outsider gets not found", actor: eve, input: tracker.ProjectInput{Name: "X"}, wantErr: tracker.ErrNotFound},
+		{name: "name is required", actor: ada, input: tracker.ProjectInput{Name: " "}, wantReason: tracker.ReasonRequired},
+		{name: "archived is read-only", actor: ada, input: tracker.ProjectInput{Name: "X"}, archived: true, wantErr: tracker.ErrArchived},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			if got := tt.role.Code(); got != tt.code {
-				t.Errorf("Code() = %q, want %q", got, tt.code)
+			f := newFixture(t)
+			if tt.archived {
+				f.must(f.svc.SetProjectArchived(t.Context(), ada, f.project.ID, true))
 			}
-			if got := tracker.ParseRole(tt.code); got != tt.role {
-				t.Errorf("ParseRole(%q) = %v, want %v", tt.code, got, tt.role)
+
+			err := f.svc.UpdateProject(t.Context(), tt.actor, f.project.ID, tt.input)
+			if tt.wantErr != nil {
+				assertIs(t, err, tt.wantErr)
+				return
+			}
+			assertValidation(t, err, tt.wantReason)
+			if tt.wantReason != "" {
+				return
+			}
+			detail, err := f.svc.Project(t.Context(), ada, f.project.ID)
+			if err != nil || detail.Name != "Renamed" || detail.Description != "New" {
+				t.Errorf("Project() = %+v, %v; want renamed project", detail.Project, err)
 			}
 		})
 	}
+}
 
-	if got := tracker.ParseRole("admin"); got != tracker.RoleUnknown {
-		t.Errorf("ParseRole(admin) = %v, want RoleUnknown", got)
+func TestService_SetProjectArchived(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ctx := t.Context()
+
+	assertIs(t, f.svc.SetProjectArchived(ctx, bob, f.project.ID, true), tracker.ErrForbidden)
+	f.must(f.svc.SetProjectArchived(ctx, ada, f.project.ID, true))
+	f.must(f.svc.SetProjectArchived(ctx, ada, f.project.ID, true)) // archiving twice is a no-op
+
+	detail, err := f.svc.Project(ctx, bob, f.project.ID)
+	if err != nil || !detail.IsArchived() {
+		t.Fatalf("Project() = %+v, %v; want readable archived project", detail.Project, err)
+	}
+	_, err = f.svc.CreateEpic(ctx, ada, f.project.ID, tracker.EpicInput{Title: "Late", Priority: tracker.PriorityLow})
+	assertIs(t, err, tracker.ErrArchived)
+
+	f.must(f.svc.SetProjectArchived(ctx, ada, f.project.ID, false))
+	if _, err = f.svc.CreateEpic(ctx, ada, f.project.ID, tracker.EpicInput{Title: "Back", Priority: tracker.PriorityLow}); err != nil {
+		t.Errorf("CreateEpic() after restore error = %v", err)
+	}
+}
+
+func TestService_AddMember(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		actor      tracker.Actor
+		lookup     string
+		role       tracker.Role
+		wantErr    error
+		wantReason string
+	}{
+		{name: "manager adds by email", actor: ada, lookup: " QA@example.edu ", role: tracker.RoleQA},
+		{name: "manager adds by key", actor: ada, lookup: qa.UserKey, role: tracker.RoleAnalyst},
+		{name: "unknown user", actor: ada, lookup: "nobody@example.edu", role: tracker.RoleQA, wantReason: tracker.ReasonUnknownUser},
+		{name: "user is required", actor: ada, lookup: " ", role: tracker.RoleQA, wantReason: tracker.ReasonRequired},
+		{name: "role must be valid", actor: ada, lookup: qa.UserKey, role: tracker.RoleUnknown, wantReason: tracker.ReasonInvalid},
+		{name: "analyst is forbidden", actor: bob, lookup: qa.UserKey, role: tracker.RoleQA, wantErr: tracker.ErrForbidden},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := newFixture(t)
+			f.must(f.svc.RecordLogin(t.Context(), tracker.User{Key: qa.UserKey, Email: "qa@example.edu"}))
+
+			err := f.svc.AddMember(t.Context(), tt.actor, f.project.ID, tt.lookup, tt.role)
+			if tt.wantErr != nil {
+				assertIs(t, err, tt.wantErr)
+				return
+			}
+			assertValidation(t, err, tt.wantReason)
+			if tt.wantReason != "" {
+				return
+			}
+			if got := f.role(qa); got != tt.role {
+				t.Errorf("role after AddMember = %v, want %v", got, tt.role)
+			}
+		})
+	}
+}
+
+func TestService_SetMemberRole(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ctx := t.Context()
+
+	f.must(f.svc.SetMemberRole(ctx, ada, f.project.ID, bob.UserKey, tracker.RoleQA))
+	if got := f.role(bob); got != tracker.RoleQA {
+		t.Errorf("bob's role = %v, want QA", got)
+	}
+	assertValidation(t, f.svc.SetMemberRole(ctx, ada, f.project.ID, ada.UserKey, tracker.RoleAnalyst), tracker.ReasonLastManager)
+	assertIs(t, f.svc.SetMemberRole(ctx, bob, f.project.ID, bob.UserKey, tracker.RoleManager), tracker.ErrForbidden)
+
+	// With a second manager the first may step down.
+	f.must(f.svc.SetMemberRole(ctx, ada, f.project.ID, bob.UserKey, tracker.RoleManager))
+	f.must(f.svc.SetMemberRole(ctx, ada, f.project.ID, ada.UserKey, tracker.RoleAnalyst))
+}
+
+func TestService_RemoveMember(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	ctx := t.Context()
+
+	assertValidation(t, f.svc.RemoveMember(ctx, ada, f.project.ID, ada.UserKey), tracker.ReasonLastManager)
+	assertIs(t, f.svc.RemoveMember(ctx, ada, f.project.ID, "idp:nobody"), tracker.ErrNotFound)
+	f.must(f.svc.RemoveMember(ctx, ada, f.project.ID, bob.UserKey))
+	if _, err := f.svc.Project(ctx, bob, f.project.ID); !errors.Is(err, tracker.ErrNotFound) {
+		t.Errorf("Project(removed member) error = %v, want ErrNotFound", err)
+	}
+}
+
+// fixture is a project managed by ada with bob as analyst and carol as QA.
+type fixture struct {
+	t       *testing.T
+	svc     *tracker.Service
+	project tracker.Project
+}
+
+var (
+	bob   = tracker.Actor{UserKey: "idp:bob"}
+	carol = tracker.Actor{UserKey: "idp:carol"}
+	qa    = tracker.Actor{UserKey: "idp:qa"}
+)
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	f := &fixture{t: t, svc: tracker.NewService(memory.New())}
+	ctx := t.Context()
+
+	for _, user := range []tracker.User{
+		{Key: ada.UserKey, Email: "ada@example.edu", Name: "Ada"},
+		{Key: bob.UserKey, Email: "bob@example.edu", Name: "Bob"},
+		{Key: carol.UserKey, Email: "carol@example.edu", Name: "Carol"},
+	} {
+		f.must(f.svc.RecordLogin(ctx, user))
+	}
+
+	project, err := f.svc.CreateProject(ctx, ada, tracker.ProjectInput{Name: "Tracker"})
+	f.must(err)
+	f.project = project
+	f.must(f.svc.AddMember(ctx, ada, project.ID, bob.UserKey, tracker.RoleAnalyst))
+	f.must(f.svc.AddMember(ctx, ada, project.ID, carol.UserKey, tracker.RoleQA))
+	return f
+}
+
+func (f *fixture) must(err error) {
+	f.t.Helper()
+	if err != nil {
+		f.t.Fatalf("setup error = %v", err)
+	}
+}
+
+func (f *fixture) role(actor tracker.Actor) tracker.Role {
+	f.t.Helper()
+	detail, err := f.svc.Project(f.t.Context(), ada, f.project.ID)
+	f.must(err)
+	for _, m := range detail.Members {
+		if m.Key == actor.UserKey {
+			return m.Role
+		}
+	}
+	return tracker.RoleUnknown
+}
+
+func assertIs(t *testing.T, err, want error) {
+	t.Helper()
+	if !errors.Is(err, want) {
+		t.Fatalf("error = %v, want %v", err, want)
 	}
 }
 

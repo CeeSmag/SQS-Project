@@ -96,6 +96,26 @@ func (s *Store) UpsertUser(ctx context.Context, user tracker.User) error {
 	return nil
 }
 
+// FindUser implements tracker.UserStore.
+func (s *Store) FindUser(ctx context.Context, keyOrEmail string) (tracker.User, error) {
+	// An exact key wins over an email match; duplicate emails resolve to the
+	// smallest key so the answer is stable.
+	const query = `SELECT user_key, email, name FROM users
+		WHERE user_key = $1 OR (email <> '' AND lower(email) = lower($1))
+		ORDER BY user_key = $1 DESC, user_key
+		LIMIT 1`
+
+	var user tracker.User
+	err := s.pool.QueryRow(ctx, query, keyOrEmail).Scan(&user.Key, &user.Email, &user.Name)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return tracker.User{}, tracker.ErrNotFound
+		}
+		return tracker.User{}, fmt.Errorf("querying user: %w", err)
+	}
+	return user, nil
+}
+
 // CreateProject implements tracker.ProjectStore.
 func (s *Store) CreateProject(ctx context.Context, project tracker.Project) (tracker.Project, error) {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -126,6 +146,19 @@ func (s *Store) CreateProject(ctx context.Context, project tracker.Project) (tra
 		return tracker.Project{}, fmt.Errorf("creating project: %w", err)
 	}
 	return project, nil
+}
+
+// UpdateProject implements tracker.ProjectStore.
+func (s *Store) UpdateProject(ctx context.Context, project tracker.Project) error {
+	const query = `UPDATE projects SET name = $2, description = $3, archived_at = $4 WHERE id = $1`
+	tag, err := s.pool.Exec(ctx, query, project.ID, project.Name, project.Description, project.ArchivedAt)
+	if err != nil {
+		return fmt.Errorf("updating project %d: %w", project.ID, err)
+	}
+	if tag.RowsAffected() == 0 {
+		return tracker.ErrNotFound
+	}
+	return nil
 }
 
 // ProjectsForUser implements tracker.ProjectStore.
@@ -234,6 +267,28 @@ func (s *Store) Members(ctx context.Context, projectID int64) ([]tracker.Member,
 		return nil, fmt.Errorf("iterating members: %w", err)
 	}
 	return members, nil
+}
+
+// SetMember implements tracker.MemberStore.
+func (s *Store) SetMember(ctx context.Context, projectID int64, userKey string, role tracker.Role) error {
+	const query = `INSERT INTO project_members (project_id, user_key, role) VALUES ($1, $2, $3)
+		ON CONFLICT (project_id, user_key) DO UPDATE SET role = EXCLUDED.role`
+	if _, err := s.pool.Exec(ctx, query, projectID, userKey, role.Code()); err != nil {
+		if isForeignKeyViolation(err) {
+			return tracker.ErrNotFound
+		}
+		return fmt.Errorf("setting member of project %d: %w", projectID, err)
+	}
+	return nil
+}
+
+// RemoveMember implements tracker.MemberStore.
+func (s *Store) RemoveMember(ctx context.Context, projectID int64, userKey string) error {
+	const query = `DELETE FROM project_members WHERE project_id = $1 AND user_key = $2`
+	if _, err := s.pool.Exec(ctx, query, projectID, userKey); err != nil {
+		return fmt.Errorf("removing member of project %d: %w", projectID, err)
+	}
+	return nil
 }
 
 // waitForDatabase pings until the server answers, ctx ends, or startupTimeout

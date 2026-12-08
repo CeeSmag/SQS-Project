@@ -102,3 +102,37 @@ func TestDeriveRequirementStatus(t *testing.T) {
 		})
 	}
 }
+
+func TestStatusCodes_RoundTrip(t *testing.T) {
+	t.Parallel()
+
+	for _, outcome := range []tracker.StepOutcome{tracker.StepNotRun, tracker.StepPassed, tracker.StepFailed} {
+		if outcome.Code() == "" || tracker.ParseStepOutcome(outcome.Code()) != outcome {
+			t.Errorf("step outcome %d does not round-trip through %q", outcome, outcome.Code())
+		}
+	}
+	for _, status := range tracker.RequirementStatuses() {
+		if status.Code() == "" || tracker.ParseRequirementStatus(status.Code()) != status {
+			t.Errorf("requirement status %d does not round-trip through %q", status, status.Code())
+		}
+	}
+	for _, status := range []tracker.TestStatus{tracker.TestNotRun, tracker.TestPassed, tracker.TestFailed} {
+		if status.Code() == "" {
+			t.Errorf("test status %d has no code", status)
+		}
+	}
+
+	unknown := []string{
+		tracker.StepUnknown.Code(),
+		tracker.TestUnknown.Code(),
+		tracker.RequirementUnknown.Code(),
+	}
+	for _, code := range unknown {
+		if code != "" {
+			t.Errorf("unknown status code = %q, want empty", code)
+		}
+	}
+	if tracker.ParseStepOutcome("skipped") != tracker.StepUnknown || tracker.ParseRequirementStatus("done") != tracker.RequirementUnknown {
+		t.Error("unknown codes must parse to the Unknown sentinels")
+	}
+}

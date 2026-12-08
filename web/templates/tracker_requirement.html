@@ -1,0 +1,45 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="section section-tight">
+  <div class="container layout-aside">
+    <div class="stack">
+      <article class="panel">
+        <p class="eyebrow-code">
+          {{.Item.Code}} · <a href="/tracker/projects/{{.Project.ID}}/epics/{{.Item.Epic.ID}}">{{.Item.Epic.Code}} {{.Item.Epic.Title}}</a>
+        </p>
+        <h2 class="panel-title">{{.Item.Title}}</h2>
+        <p class="badge-row">
+          <span class="req-status req-{{.Item.Status.Code}}">{{.T.Tracker.StatusName .Item.Status.Code}}</span>
+          <span class="priority-badge priority-{{.Item.Priority.Code}}">{{.T.Tracker.PriorityName .Item.Priority.Code}}</span>
+          {{if .Item.IsArchived}}<span class="tag">{{.T.Tracker.Archived}}</span>{{end}}
+        </p>
+        {{with .Item.Description}}<p class="text-block">{{.}}</p>{{end}}
+        <h3 class="form-title">{{.T.Tracker.CriteriaLabel}}</h3>
+        {{with .Item.AcceptanceCriteria}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoCriteria}}</p>{{end}}
+        <p class="meta-line">{{.T.Tracker.UpdatedLabel}} <time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Item.UpdatedAt.Format "2006-01-02 15:04"}}</time></p>
+      </article>
+    </div>
+
+    {{if .Can.EditRequirements}}
+    <aside class="panel panel-muted">
+      {{if not .Item.IsArchived}}
+      <h2 class="panel-title">{{.T.Tracker.EditRequirement}}</h2>
+      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}">
+        {{template "requirement-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+        </div>
+      </form>
+      <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}/archive">
+        <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ArchiveButton}}</button>
+      </form>
+      {{else}}
+      <form method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}/restore">
+        <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
+      </form>
+      {{end}}
+    </aside>
+    {{end}}
+  </div>
+</section>
+{{end}}

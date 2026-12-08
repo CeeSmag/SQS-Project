@@ -34,7 +34,7 @@
           <tbody>
             {{range .Projects}}
             <tr>
-              <th scope="row"><a href="/tracker/projects/{{.ID}}">{{.Name}}</a></th>
+              <th scope="row"><a href="/tracker/projects/{{.ID}}">{{.Name}}</a>{{if .IsArchived}} <span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}</th>
               <td><span class="role-badge role-{{.RoleCode}}">{{$.T.Tracker.RoleName .RoleCode}}</span></td>
               <td class="num">{{.MemberCount}}</td>
               <td><time datetime="{{.CreatedAt.Format "2006-01-02"}}">{{.CreatedAt.Format "2006-01-02"}}</time></td>
@@ -58,11 +58,11 @@
             name="name"
             type="text"
             maxlength="120"
-            value="{{.Form.Name}}"
+            value="{{.Form.Value "project" "name"}}"
             required
-            {{with index .Form.Errors "name"}}aria-invalid="true" aria-describedby="project-name-error"{{end}}
+            {{with .Form.Error "project" "name"}}aria-invalid="true" aria-describedby="project-name-error"{{end}}
           >
-          {{with index .Form.Errors "name"}}<div id="project-name-error" class="field-error" role="alert">{{.}}</div>{{end}}
+          {{with .Form.Error "project" "name"}}<div id="project-name-error" class="field-error" role="alert">{{.}}</div>{{end}}
         </div>
         <div class="field">
           <label for="project-description">{{.T.Tracker.DescriptionLabel}}</label>
@@ -71,9 +71,9 @@
             name="description"
             rows="4"
             maxlength="2000"
-            {{with index .Form.Errors "description"}}aria-invalid="true" aria-describedby="project-description-error"{{end}}
-          >{{.Form.Description}}</textarea>
-          {{with index .Form.Errors "description"}}<div id="project-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
+            {{with .Form.Error "project" "description"}}aria-invalid="true" aria-describedby="project-description-error"{{end}}
+          >{{.Form.Value "project" "description"}}</textarea>
+          {{with .Form.Error "project" "description"}}<div id="project-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
         </div>
         <div class="form-actions">
           <button class="btn btn-primary" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateButton}}</span></button>

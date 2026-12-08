@@ -1,0 +1,71 @@
+{{define "project-header"}}
+<section class="page-hero">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
+      <ol role="list">
+        <li><a href="/">{{.T.NavHome}}</a></li>
+        <li><a href="/tracker">{{.T.NavTracker}}</a></li>
+        <li><a href="/tracker/projects/{{.Project.ID}}">{{.Project.Name}}</a></li>
+      </ol>
+    </nav>
+    <div class="page-hero-row">
+      <div>
+        <h1 class="page-title">{{.Project.Name}}</h1>
+        <p class="page-lead">{{with .Project.Description}}{{.}}{{else}}{{$.T.Tracker.NoDescription}}{{end}}</p>
+      </div>
+      <span class="status-pill is-on"><span class="status-dot" aria-hidden="true"></span>{{.T.Tracker.YourRole}}: {{.T.Tracker.RoleName .RoleCode}}</span>
+    </div>
+    <nav class="tabs" aria-label="{{.T.Tracker.TabsLabel}}">
+      <ul role="list">
+        {{range .Tabs}}<li><a class="tab" href="{{.Href}}"{{if .IsActive}} aria-current="true"{{end}}>{{.Label}}</a></li>{{end}}
+      </ul>
+    </nav>
+  </div>
+</section>
+{{if .Project.IsArchived}}
+<div class="container section-note">
+  <p class="alert alert-warn" role="status">{{template "icon" "alert"}}<span>{{.T.Tracker.ArchivedProjectNote}}</span></p>
+</div>
+{{end}}
+{{end}}
+
+{{/* Fields of the requirement create and edit forms. Needs .Form,
+     .EpicChoices and .PriorityCodes. */}}
+{{define "requirement-fields"}}
+<div class="form-row">
+  <div class="field">
+    <label for="req-epic">{{.T.Tracker.EpicLabel}}</label>
+    <select id="req-epic" name="epic" required
+      {{with .Form.Error "requirement" "epic"}}aria-invalid="true" aria-describedby="req-epic-error"{{end}}>
+      {{range .EpicChoices}}<option value="{{.ID}}"{{if eq (printf "%d" .ID) ($.Form.Value "requirement" "epic")}} selected{{end}}>{{.Code}} {{.Title}}</option>{{end}}
+    </select>
+    {{with .Form.Error "requirement" "epic"}}<div id="req-epic-error" class="field-error" role="alert">{{.}}</div>{{end}}
+  </div>
+  <div class="field">
+    <label for="req-priority">{{.T.Tracker.PriorityLabel}}</label>
+    <select id="req-priority" name="priority">
+      {{range .PriorityCodes}}<option value="{{.}}"{{if eq . ($.Form.Value "requirement" "priority")}} selected{{end}}>{{$.T.Tracker.PriorityName .}}</option>{{end}}
+    </select>
+    {{with .Form.Error "requirement" "priority"}}<div class="field-error" role="alert">{{.}}</div>{{end}}
+  </div>
+</div>
+<div class="field">
+  <label for="req-title">{{.T.Tracker.TitleLabel}}</label>
+  <input id="req-title" name="title" type="text" maxlength="200" required value="{{.Form.Value "requirement" "title"}}"
+    {{with .Form.Error "requirement" "title"}}aria-invalid="true" aria-describedby="req-title-error"{{end}}>
+  {{with .Form.Error "requirement" "title"}}<div id="req-title-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+<div class="field">
+  <label for="req-description">{{.T.Tracker.DescriptionLabel}}</label>
+  <textarea id="req-description" name="description" rows="4" maxlength="4000"
+    {{with .Form.Error "requirement" "description"}}aria-invalid="true" aria-describedby="req-description-error"{{end}}>{{.Form.Value "requirement" "description"}}</textarea>
+  {{with .Form.Error "requirement" "description"}}<div id="req-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+<div class="field">
+  <label for="req-criteria">{{.T.Tracker.CriteriaLabel}}</label>
+  <textarea id="req-criteria" name="acceptance_criteria" rows="4" maxlength="4000" aria-describedby="req-criteria-hint{{with .Form.Error "requirement" "acceptance_criteria"}} req-criteria-error{{end}}"
+    {{with .Form.Error "requirement" "acceptance_criteria"}}aria-invalid="true"{{end}}>{{.Form.Value "requirement" "acceptance_criteria"}}</textarea>
+  <div id="req-criteria-hint" class="field-hint">{{.T.Tracker.CriteriaHint}}</div>
+  {{with .Form.Error "requirement" "acceptance_criteria"}}<div id="req-criteria-error" class="field-error" role="alert">{{.}}</div>{{end}}
+</div>
+{{end}}

@@ -43,6 +43,10 @@ Incoming HTTP Request
 - `tracker.Store` is defined next to its consumer. `store/memory` and `store/postgres` both pass the same contract suite (`trackertest.StoreContract`); the postgres run needs `-tags=integration` and `TEST_DATABASE_URL`, and uses a throwaway schema per test.
 - `store/postgres` embeds `migrations/NNNN_label.up.sql`. At startup `postgres.Open` waits up to 60 s for the database, takes a PostgreSQL advisory lock, and applies each missing version in its own transaction, recording it in `schema_migrations`. Queries are parameterized; `pgx.ErrNoRows` becomes `tracker.ErrNotFound`.
 - `cmd/server` picks the store: PostgreSQL when `DATABASE_URL` is set, otherwise memory with a startup warning. The database URL is never logged; a parse failure reports only `ErrInvalidURL`.
+- The role matrix lives in `tracker.Role.Permissions`; `Service` checks it on every change, and pages use the same value only to hide forms a role cannot use. Archived projects refuse changes with `ErrArchived` (`409`).
+- Per-project codes (`EP-01`, `REQ-01`) come from a `seq` column. PostgreSQL hands it out inside a transaction that first locks the project row (`SELECT … FOR UPDATE`), so concurrent creates never share a number; composite foreign keys (`project_id`, `epic_id`) keep a requirement inside its epic's project.
+- Stores return whole project lists and the service filters and joins in Go. Project sizes in this course are small, and it keeps both stores simple and identical.
+- `handler.RegisterTrackerRoutes` owns the tracker route table, so handler tests drive the real routes. Form actions are POSTs that answer `303` on success; a `ValidationError` re-renders the page with `422`, keeping the input (`formState`). The JSON API under `/api/v1/` reuses the same service calls and status mapping and answers errors as `{"error","message"}`.
 - Users come from the VibeHub login: `AuthService.CompleteLogin` returns the identity and the callback upserts it. A failed upsert is logged and does not block sign-in.
 
 ## Login Sessions

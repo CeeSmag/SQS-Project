@@ -75,12 +75,27 @@ All routes use Go 1.22+ method-aware `http.ServeMux` patterns (e.g., `GET /`, `P
 - `/healthz` MUST always return HTTP `200 OK`. `/readyz` MUST return `200 OK` when the service can answer, and `503 Service Unavailable` (`{"status":"unavailable"}`) when the tracker database does not answer a ping within 800 ms. Without `DATABASE_URL`, `/readyz` always returns `200`.
 - Both endpoints MUST be registered on the root mux **before** any authentication middleware so platform liveness and readiness probes always succeed regardless of SSO configuration.
 
-### `FR-07` — Requirements, Sprint & Test Tracker: Foundation (`GET /tracker`, `POST /tracker/projects`, `GET /tracker/projects/{id}`)
-The CENG413 term project tracker. This section covers the foundation; the term-project features are added in later milestones and will be numbered to match the brief.
+### `FR-07` — Requirements, Sprint & Test Tracker (`/tracker/...`, `/api/v1/projects/...`)
+The CENG413 term project tracker. Its features are being added milestone by milestone and will be renumbered to match the brief (FR-01…FR-24).
 - **Users:** Tracker users are the VibeHub login identities. `/auth/callback` records `user_key`, email and name; a failure to record does not block sign-in. The tracker stores no passwords. With SSO disabled, every visitor acts as the single local user `local`.
-- **Roles:** Each project member has exactly one role: project manager (`pm`), analyst (`analyst`) or QA (`qa`). Creating a project makes the creator its project manager.
+- **Roles:** Each project member has exactly one role: project manager (`pm`), analyst (`analyst`) or QA (`qa`). Creating a project makes the creator its project manager. Every member may read everything in the project. Changes are allowed by role:
+
+  | Change | pm | analyst | qa |
+  |---|---|---|---|
+  | Edit, archive or restore the project; add, re-role or remove members | ✓ | | |
+  | Create, edit, archive or restore epics | ✓ | | |
+  | Create, edit, archive or restore requirements | ✓ | ✓ | |
+  | Test cases, steps, links and copies | ✓ | | ✓ |
+  | Sprints, their states and their requirements | ✓ | | |
+  | Start test runs and record step results | ✓ | | ✓ |
+
+- **Projects:** The manager edits the name (≤ 120 characters) and description (≤ 2000), and archives or restores the project. An archived project stays readable; every change answers `409` until it is restored.
+- **Members:** The manager adds a user who has signed in at least once, by email (case-insensitive) or `user_key`, with a role; changes a member's role; or removes a member. The last manager can be neither removed nor demoted.
+- **Epics:** The manager writes epics (title ≤ 120, description ≤ 2000, priority `critical`/`high`/`medium`/`low`), numbered per project `EP-01`, `EP-02`, …, and edits, archives or restores them. New requirements cannot be filed under an archived epic.
+- **Requirements:** Managers and analysts write functional requirements under an epic of the same project (title ≤ 200; description and acceptance criteria ≤ 4000 each; priority), numbered `REQ-01`, …, and edit, move between epics, archive or restore them. QA cannot archive a requirement (`403`). The list filters by epic, priority, derived status, text in code or title, and archived state; each requirement page shows its status and acceptance criteria.
+- **JSON API:** `GET /api/v1/projects/{project}/requirements` returns the filtered list (`{"requirements": [...]}`, never `null`); `DELETE /api/v1/projects/{project}/requirements/{requirement}` archives the requirement (`204`). Errors are JSON `{"error": code, "message": text}` with the same statuses as the pages (`401`, `403`, `404`, `409`, `422`).
 - **Access:** Pages list and show only projects the user belongs to. A non-member or an unknown project id gets `404`; a role that may not perform an action gets `403`; an unauthenticated request with SSO on gets `401`.
-- **Validation:** Project name is required, at most 120 characters; description at most 2000 characters. Invalid input re-renders the form with `422` and a localized field error.
+- **Validation:** Invalid input re-renders the page with `422`, the user's input, and a localized message next to the field. Successful form posts redirect with `303` (post/redirect/get).
 - **Storage:** With `DATABASE_URL` set, data lives in PostgreSQL via `pgx/v5` (`pgxpool`, at most 10 connections). Numbered SQL migrations are embedded in the binary and applied at startup inside a transaction each, under a PostgreSQL advisory lock so concurrent replicas do not race; startup waits up to 60 s for the database. Without it, an in-memory store is used and `/app` says so. `DATABASE_URL` MUST never be logged or rendered.
 - **CSRF:** State-changing requests pass through Go's `http.CrossOriginProtection`, which rejects cross-site form posts with `403`.
 

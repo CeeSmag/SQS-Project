@@ -6,6 +6,7 @@ package trackertest
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 )
@@ -147,4 +148,104 @@ func StoreContract(t *testing.T, newStore func(t *testing.T) tracker.Store) {
 			t.Errorf("Members() = %+v, want [%+v]", members, want)
 		}
 	})
+
+	t.Run("update project saves fields and archive time", func(t *testing.T) {
+		t.Parallel()
+		store := newStore(t)
+		ctx := t.Context()
+
+		project, err := store.CreateProject(ctx, tracker.Project{Name: "Old", CreatedBy: "idp:ada"})
+		if err != nil {
+			t.Fatalf("CreateProject() error = %v", err)
+		}
+		archivedAt := time.Date(2026, 12, 8, 10, 0, 0, 0, time.UTC)
+		project.Name, project.Description, project.ArchivedAt = "New", "Updated", &archivedAt
+		if err = store.UpdateProject(ctx, project); err != nil {
+			t.Fatalf("UpdateProject() error = %v", err)
+		}
+
+		got, _, err := store.ProjectMembership(ctx, project.ID, "idp:ada")
+		if err != nil {
+			t.Fatalf("ProjectMembership() error = %v", err)
+		}
+		if got.Name != "New" || got.Description != "Updated" || got.ArchivedAt == nil || !got.ArchivedAt.Equal(archivedAt) {
+			t.Errorf("project after update = %+v, want new name, description and archive time", got)
+		}
+
+		project.ID += 1000
+		if err = store.UpdateProject(ctx, project); !errors.Is(err, tracker.ErrNotFound) {
+			t.Errorf("UpdateProject(missing) error = %v, want ErrNotFound", err)
+		}
+	})
+
+	t.Run("find user by key or email", func(t *testing.T) {
+		t.Parallel()
+		store := newStore(t)
+		ctx := t.Context()
+
+		ada := tracker.User{Key: "idp:ada", Email: "Ada@Example.edu", Name: "Ada"}
+		if err := store.UpsertUser(ctx, ada); err != nil {
+			t.Fatalf("UpsertUser() error = %v", err)
+		}
+
+		tests := []struct {
+			name    string
+			lookup  string
+			wantErr error
+		}{
+			{name: "by key", lookup: "idp:ada"},
+			{name: "by email ignoring case", lookup: "ada@example.EDU"},
+			{name: "unknown", lookup: "bob@example.edu", wantErr: tracker.ErrNotFound},
+			{name: "empty email does not match", lookup: "", wantErr: tracker.ErrNotFound},
+		}
+		for _, tt := range tests {
+			got, err := store.FindUser(ctx, tt.lookup)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Errorf("%s: FindUser(%q) error = %v, want %v", tt.name, tt.lookup, err, tt.wantErr)
+				}
+				continue
+			}
+			if err != nil || got != ada {
+				t.Errorf("%s: FindUser(%q) = %+v, %v; want %+v", tt.name, tt.lookup, got, err, ada)
+			}
+		}
+	})
+
+	t.Run("members can be added, changed and removed", func(t *testing.T) {
+		t.Parallel()
+		store := newStore(t)
+		ctx := t.Context()
+
+		project, err := store.CreateProject(ctx, tracker.Project{Name: "Team", CreatedBy: "idp:ada"})
+		if err != nil {
+			t.Fatalf("CreateProject() error = %v", err)
+		}
+		if err = store.UpsertUser(ctx, tracker.User{Key: "idp:bob", Name: "Bob"}); err != nil {
+			t.Fatalf("UpsertUser() error = %v", err)
+		}
+
+		if err = store.SetMember(ctx, project.ID, "idp:bob", tracker.RoleAnalyst); err != nil {
+			t.Fatalf("SetMember(analyst) error = %v", err)
+		}
+		if err = store.SetMember(ctx, project.ID, "idp:bob", tracker.RoleQA); err != nil {
+			t.Fatalf("SetMember(qa) error = %v", err)
+		}
+		if _, role, _ := store.ProjectMembership(ctx, project.ID, "idp:bob"); role != tracker.RoleQA {
+			t.Errorf("role after change = %v, want QA", role)
+		}
+		if err = store.SetMember(ctx, project.ID, "idp:nobody", tracker.RoleQA); !errors.Is(err, tracker.ErrNotFound) {
+			t.Errorf("SetMember(unknown user) error = %v, want ErrNotFound", err)
+		}
+
+		if err = store.RemoveMember(ctx, project.ID, "idp:bob"); err != nil {
+			t.Fatalf("RemoveMember() error = %v", err)
+		}
+		members, err := store.Members(ctx, project.ID)
+		if err != nil || len(members) != 1 || members[0].Key != "idp:ada" {
+			t.Errorf("Members() after removal = %+v, %v; want only Ada", members, err)
+		}
+	})
+
+	requirementContract(t, newStore)
 }

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
@@ -69,24 +70,6 @@ type AuthProvider interface {
 	AuthSession
 }
 
-// TrackerProjects lists, creates and opens tracker projects on behalf of an actor.
-type TrackerProjects interface {
-	Projects(ctx context.Context, actor tracker.Actor) ([]tracker.ProjectSummary, error)
-	CreateProject(ctx context.Context, actor tracker.Actor, in tracker.ProjectInput) (tracker.Project, error)
-	Project(ctx context.Context, actor tracker.Actor, projectID int64) (tracker.ProjectDetail, error)
-}
-
-// LoginRecorder stores who signed in so managers can add them to projects.
-type LoginRecorder interface {
-	RecordLogin(ctx context.Context, user tracker.User) error
-}
-
-// Tracker is everything the tracker pages need from the tracker service.
-type Tracker interface {
-	TrackerProjects
-	LoginRecorder
-}
-
 // ReadinessChecker reports whether a backing dependency can serve traffic.
 type ReadinessChecker interface {
 	Ping(ctx context.Context) error
@@ -97,7 +80,6 @@ var (
 	_ ChatClient   = (*service.ChatService)(nil)
 	_ MailSender   = (*service.MailService)(nil)
 	_ AuthProvider = (*service.AuthService)(nil)
-	_ Tracker      = (*tracker.Service)(nil)
 )
 
 // Deps groups dependencies required to construct a Handler.
@@ -107,8 +89,10 @@ type Deps struct {
 	Chat       ChatClient
 	Mail       MailSender
 	Auth       AuthProvider
-	// Tracker backs the /tracker pages; when nil they answer 404.
-	Tracker Tracker
+	// Tracker backs the /tracker pages and the tracker API; when nil they
+	// answer 404. Tests use the real service over the memory store, so no
+	// interface is needed.
+	Tracker *tracker.Service
 	// Ready is checked by /readyz; nil means always ready.
 	Ready ReadinessChecker
 	// StoreKind names the tracker storage shown on /app: StorePostgres or
@@ -131,7 +115,7 @@ type Handler struct {
 	chat         ChatClient
 	mail         MailSender
 	auth         AuthProvider
-	tracker      Tracker
+	tracker      *tracker.Service
 	ready        ReadinessChecker
 	storeKind    string
 	logger       *slog.Logger
@@ -147,15 +131,19 @@ func New(deps Deps) (*Handler, error) {
 		"app.html",
 		"tracker.html",
 		"tracker_project.html",
+		"tracker_epic.html",
+		"tracker_requirements.html",
+		"tracker_requirement.html",
 	}
 
 	compiled := make(map[string]*template.Template, len(pages))
 	for _, page := range pages {
-		tmpl, err := template.ParseFS(
-			deps.Assets,
-			"templates/layout.html",
-			"templates/"+page,
-		)
+		files := []string{"templates/layout.html", "templates/" + page}
+		if strings.HasPrefix(page, "tracker_") {
+			// Project pages share their header and tabs.
+			files = append(files, "templates/tracker_common.html")
+		}
+		tmpl, err := template.ParseFS(deps.Assets, files...)
 		if err != nil {
 			return nil, fmt.Errorf("parsing template %s: %w", page, err)
 		}
