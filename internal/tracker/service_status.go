@@ -57,8 +57,28 @@ func (s *Service) requirementStates(ctx context.Context, projectID int64) (map[i
 }
 
 // latestTestStatuses maps each test case that has been run to the status of
-// its latest run. Test runs arrive in milestone 4; until then no test has
-// run.
-func (s *Service) latestTestStatuses(context.Context, int64) (map[int64]TestStatus, error) {
-	return make(map[int64]TestStatus), nil
+// its latest run.
+func (s *Service) latestTestStatuses(ctx context.Context, projectID int64) (map[int64]TestStatus, error) {
+	runs, err := s.store.Runs(ctx, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("listing runs of project %d: %w", projectID, err)
+	}
+	latest := latestRuns(runs)
+	ids := make([]int64, 0, len(latest))
+	for _, run := range latest {
+		ids = append(ids, run.ID)
+	}
+	if len(ids) == 0 {
+		return make(map[int64]TestStatus), nil
+	}
+
+	steps, err := s.runStepsByRun(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	statuses := make(map[int64]TestStatus, len(latest))
+	for testCaseID, run := range latest {
+		statuses[testCaseID] = runStatus(steps[run.ID])
+	}
+	return statuses, nil
 }

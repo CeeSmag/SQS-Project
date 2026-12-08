@@ -250,4 +250,5 @@ func StoreContract(t *testing.T, newStore func(t *testing.T) tracker.Store) {
 	requirementContract(t, newStore)
 	testCaseContract(t, newStore)
 	sprintContract(t, newStore)
+	runContract(t, newStore)
 }

@@ -41,6 +41,10 @@ var (
 	// ErrClosed means the sprint is closed and can no longer change. HTTP
 	// handlers answer 409.
 	ErrClosed = errors.New("tracker: sprint closed")
+	// ErrSuperseded means a newer run of the same test case exists, so this
+	// run is history and its results can no longer change. HTTP handlers
+	// answer 409.
+	ErrSuperseded = errors.New("tracker: run superseded")
 )
 
 // Validation failure reasons carried by ValidationError.
@@ -52,6 +56,7 @@ const (
 	ReasonLastManager  = "last_manager"
 	ReasonTooMany      = "too_many"
 	ReasonActiveExists = "active_exists"
+	ReasonNoSteps      = "no_steps"
 )
 
 // ValidationError reports one invalid input field. Reason is a stable code

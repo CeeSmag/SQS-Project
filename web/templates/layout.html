@@ -140,6 +140,9 @@
   {{if eq .ActivePath "/"}}
   <script src="/static/js/console.js?v={{.AssetVersion}}" defer></script>
   {{end}}
+  {{if eq .ActivePath "/tracker"}}
+  <script src="/static/js/board.js?v={{.AssetVersion}}" defer></script>
+  {{end}}
   {{if or (eq .ActivePath "/chat") (eq .ActivePath "/mail")}}
   <script src="/static/js/forms.js?v={{.AssetVersion}}" defer></script>
   {{end}}

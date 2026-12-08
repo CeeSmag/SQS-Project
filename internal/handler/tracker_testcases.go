@@ -34,6 +34,7 @@ type trackerTestCaseView struct {
 	// RequirementChoices are the requirements the test case may link to:
 	// active ones plus those it already links to.
 	RequirementChoices []tracker.RequirementItem
+	Runs               []tracker.RunSummary
 }
 
 // TrackerTestCases lists and filters test cases and offers the new test case
@@ -205,6 +206,11 @@ func (h *Handler) renderTestCase(w http.ResponseWriter, r *http.Request, status 
 		h.trackerError(w, r, err)
 		return
 	}
+	runs, err := h.tracker.TestCaseRuns(r.Context(), actor, detail.ID, testCaseID)
+	if err != nil {
+		h.trackerError(w, r, err)
+		return
+	}
 
 	linked := make([]string, 0, len(item.Requirements))
 	linkedIDs := make([]int64, 0, len(item.Requirements))
@@ -229,6 +235,7 @@ func (h *Handler) renderTestCase(w http.ResponseWriter, r *http.Request, status 
 		projectView:        view,
 		Item:               item,
 		RequirementChoices: linkChoices(requirements, linkedIDs),
+		Runs:               runs,
 	})
 }
 

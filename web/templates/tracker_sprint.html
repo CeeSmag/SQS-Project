@@ -13,6 +13,7 @@
         {{with .Sprint.Goal}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoGoal}}</p>{{end}}
         {{with .Sprint.StartedAt}}<p class="meta-line">{{$.T.Tracker.StartedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04"}}</time></p>{{end}}
         {{with .Sprint.ClosedAt}}<p class="meta-line">{{$.T.Tracker.ClosedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Format "2006-01-02 15:04"}}</time></p>{{end}}
+        <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/board">{{.T.Tracker.OpenBoard}} →</a></p>
         {{with .Form.Error "state" "state"}}<p class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.}}</span></p>{{end}}
       </article>
 

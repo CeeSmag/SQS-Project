@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"cmp"
 	"errors"
 	"net/http"
 	"net/url"
@@ -21,6 +22,7 @@ const (
 	tabRequirements = "requirements"
 	tabTests        = "tests"
 	tabSprints      = "sprints"
+	tabBoard        = "board"
 )
 
 // formState carries the values and field errors of the forms on one page,
@@ -101,6 +103,9 @@ type projectView struct {
 	Can      tracker.Permissions
 	Tabs     []tabLink
 	Form     formState
+	// Names maps member user keys to display names for "started by"
+	// columns; unknown keys fall back to the key itself in templates.
+	Names map[string]string
 	// Choice lists for selects and filters.
 	PriorityCodes []string
 	RoleCodes     []string
@@ -165,6 +170,9 @@ func (h *Handler) RegisterTrackerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+test+"/restore", h.TrackerArchiveTestCase)
 	mux.HandleFunc("POST "+test+"/copy", h.TrackerCopyTestCase)
 	mux.HandleFunc("POST "+test+"/steps", h.TrackerAddStep)
+	mux.HandleFunc("POST "+test+"/runs", h.TrackerStartRun)
+	mux.HandleFunc("GET "+project+"/runs/{run}", h.TrackerRun)
+	mux.HandleFunc("POST "+project+"/runs/{run}/steps/{position}", h.TrackerRecordStep)
 	for _, action := range []string{"", "/delete", "/up", "/down"} {
 		mux.HandleFunc("POST "+test+"/steps/{position}"+action, h.TrackerChangeStep)
 	}
@@ -178,10 +186,13 @@ func (h *Handler) RegisterTrackerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+sprint+"/close", h.TrackerSprintState)
 	mux.HandleFunc("POST "+sprint+"/requirements", h.TrackerAddToSprint)
 	mux.HandleFunc("POST "+sprint+"/requirements/{requirement}/remove", h.TrackerRemoveFromSprint)
+	mux.HandleFunc("GET "+sprint+"/board", h.TrackerBoard)
+	mux.HandleFunc("GET "+project+"/board", h.TrackerProjectBoard)
 
 	const api = "/api/v1/projects/{project}"
 	mux.HandleFunc("GET "+api+"/requirements", h.APIRequirements)
 	mux.HandleFunc("DELETE "+api+"/requirements/{requirement}", h.APIArchiveRequirement)
+	mux.HandleFunc("GET "+api+"/sprints/{sprint}/board", h.APIBoard)
 }
 
 // TrackerHome lists the actor's projects and offers the new project form at
@@ -408,8 +419,17 @@ func (h *Handler) loadProjectView(
 		permissions = tracker.Permissions{ManageProject: permissions.ManageProject}
 	}
 
+	names := make(map[string]string, len(detail.Members)+1)
+	for _, m := range detail.Members {
+		names[m.Key] = cmp.Or(m.Name, m.Email, m.Key)
+	}
+	// The local user has no name of its own; label it after the loop so the
+	// bare key never wins.
+	names[tracker.LocalUserKey] = t.Tracker.LocalUser
+
 	return actor, detail, projectView{
 		baseView:      h.resolveBaseView(w, r, trackerPath, title),
+		Names:         names,
 		Project:       detail.Project,
 		RoleCode:      detail.Role.Code(),
 		Can:           permissions,
@@ -520,6 +540,8 @@ func trackerStatus(text i18n.TrackerText, err error) (int, string) {
 		return http.StatusConflict, text.ErrArchived
 	case errors.Is(err, tracker.ErrClosed):
 		return http.StatusConflict, text.ErrClosed
+	case errors.Is(err, tracker.ErrSuperseded):
+		return http.StatusConflict, text.ErrSuperseded
 	default:
 		if verr, ok := errors.AsType[*tracker.ValidationError](err); ok {
 			return http.StatusUnprocessableEntity, validationMessage(text, verr)
@@ -542,6 +564,8 @@ func validationMessage(text i18n.TrackerText, verr *tracker.ValidationError) str
 		return text.ErrTooMany
 	case tracker.ReasonActiveExists:
 		return text.ErrActiveExists
+	case tracker.ReasonNoSteps:
+		return text.ErrNoSteps
 	default:
 		return text.ErrRequired
 	}
@@ -554,6 +578,7 @@ func projectTabs(text i18n.TrackerText, projectID int64, active string) []tabLin
 		{Href: base + "/requirements", Label: text.TabRequirements, IsActive: active == tabRequirements},
 		{Href: base + "/tests", Label: text.TabTests, IsActive: active == tabTests},
 		{Href: base + "/sprints", Label: text.TabSprints, IsActive: active == tabSprints},
+		{Href: base + "/board", Label: text.TabBoard, IsActive: active == tabBoard},
 	}
 }
 

@@ -127,6 +127,8 @@ func (h *Handler) apiFail(w http.ResponseWriter, r *http.Request, err error) {
 		code = "archived"
 	case errors.Is(err, tracker.ErrClosed):
 		code = "closed"
+	case errors.Is(err, tracker.ErrSuperseded):
+		code = "superseded"
 	case status == http.StatusUnprocessableEntity:
 		code = "invalid"
 	}

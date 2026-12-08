@@ -2908,6 +2908,142 @@
   .step-edit[open] > summary {
     margin-bottom: 10px;
   }
+
+  .step-note {
+    padding: 8px 12px;
+    border-left: 3px solid var(--line-strong);
+    background: var(--surface-alt);
+    border-radius: var(--radius-md);
+  }
+
+  .result-form {
+    display: grid;
+    gap: 12px;
+    margin-top: 6px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--line);
+    white-space: normal;
+  }
+
+  .outcome-choice {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .outcome-choice legend {
+    width: 100%;
+    margin-bottom: 2px;
+    font-weight: 700;
+    font-size: 0.92rem;
+  }
+
+  .outcome-choice .check {
+    min-height: 40px;
+  }
+
+  .run-counts {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 24px;
+    margin-bottom: 20px;
+  }
+
+  .board-live {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board-live-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: var(--ok-text);
+  }
+
+  .board-live.is-stopped .board-live-dot {
+    background: var(--warn-text);
+  }
+
+  .board-columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+  }
+
+  .board-column {
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-height: 180px;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface-alt);
+  }
+
+  .board-column-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .board-count {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board-cards {
+    display: grid;
+    gap: 10px;
+  }
+
+  .board-card {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    overflow-wrap: anywhere;
+  }
+
+  .board-card-link {
+    color: var(--text);
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .board-card-link:hover,
+  .board-card-link:focus-visible {
+    color: var(--link);
+    text-decoration: underline;
+  }
+
+  .board-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+  }
 }
 
 /* ==========================================================================
@@ -2969,7 +3105,8 @@
     .strip-dot,
     .live-dot,
     .chip-dot,
-    .pulse-dot {
+    .pulse-dot,
+    .board-live-dot {
       forced-color-adjust: none;
       border-color: CanvasText;
     }

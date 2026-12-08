@@ -39,6 +39,8 @@ type Store struct {
 	links        map[tracker.Link]struct{}
 	sprints      map[int64]tracker.Sprint
 	sprintItems  map[tracker.SprintItem]struct{}
+	runs         map[int64]tracker.TestRun
+	runSteps     map[int64][]tracker.RunStep
 }
 
 // New returns an empty Store.
@@ -56,6 +58,8 @@ func New() *Store {
 		links:        make(map[tracker.Link]struct{}),
 		sprints:      make(map[int64]tracker.Sprint),
 		sprintItems:  make(map[tracker.SprintItem]struct{}),
+		runs:         make(map[int64]tracker.TestRun),
+		runSteps:     make(map[int64][]tracker.RunStep),
 	}
 }
 

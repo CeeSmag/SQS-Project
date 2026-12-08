@@ -109,6 +109,22 @@ type SprintStore interface {
 	RemoveSprintItem(ctx context.Context, item SprintItem) error
 }
 
+// RunStore keeps test runs and their step results.
+type RunStore interface {
+	// CreateRun stores a run of a test case with the next run number of
+	// that test case and a copy of steps, all not run. It returns the run
+	// with ID, Seq and StartedAt set. A test case of another project gives
+	// ErrNotFound.
+	CreateRun(ctx context.Context, run TestRun, steps []TestStep) (TestRun, error)
+	// Runs lists every run of a project, oldest first.
+	Runs(ctx context.Context, projectID int64) ([]TestRun, error)
+	// RunSteps lists the steps of the given runs, by run then position.
+	RunSteps(ctx context.Context, runIDs []int64) ([]RunStep, error)
+	// SetStepResult records the outcome and note of one step of a run.
+	// ErrNotFound means no such run step.
+	SetStepResult(ctx context.Context, runID int64, position int, result StepResult, userKey string) error
+}
+
 // Store is everything the Service needs from storage.
 type Store interface {
 	UserStore
@@ -118,4 +134,5 @@ type Store interface {
 	RequirementStore
 	TestCaseStore
 	SprintStore
+	RunStore
 }

@@ -48,6 +48,11 @@
         {{end}}
         <p class="meta-line">{{.T.Tracker.UpdatedLabel}} <time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Item.UpdatedAt.Format "2006-01-02 15:04"}}</time></p>
       </article>
+
+      <section class="panel" aria-labelledby="history-title">
+        <h2 id="history-title" class="panel-title">{{.T.Tracker.HistoryHeading}}</h2>
+        {{if .Runs}}{{template "run-history" .}}{{else}}<p class="empty-note">{{.T.Tracker.NoHistory}}</p>{{end}}
+      </section>
     </div>
 
     {{if .Can.EditRequirements}}

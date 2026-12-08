@@ -1,0 +1,69 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="section section-tight">
+  <div class="container stack">
+    {{if .HasSprint}}
+    <div class="panel board"
+      data-board-src="{{.Source}}"
+      data-project-base="/tracker/projects/{{.Project.ID}}"
+      data-test-label="{{.T.Tracker.TestCountLabel}}"
+      data-stopped-label="{{.T.Tracker.BoardStopped}}"
+      data-updated-label="{{.T.Tracker.BoardUpdated}}">
+      <div class="board-head">
+        <div>
+          <p class="eyebrow-code"><a href="/tracker/projects/{{.Project.ID}}/sprints/{{.Board.Sprint.ID}}">{{.Board.Sprint.Code}}</a> · {{.T.Tracker.BoardHeading}}</p>
+          <h2 class="panel-title">{{.Board.Sprint.Name}}</h2>
+          <p class="badge-row"><span class="sprint-state sprint-{{.Board.Sprint.State.Code}}">{{.T.Tracker.SprintStateName .Board.Sprint.State.Code}}</span></p>
+        </div>
+        <p class="board-live" data-board-status><span class="board-live-dot" aria-hidden="true"></span><span data-board-status-text>{{.T.Tracker.BoardLive}}</span></p>
+        <noscript><p class="meta-line">{{.T.Tracker.BoardNoScript}}</p></noscript>
+      </div>
+      <div class="board-columns">
+        {{range .Columns}}
+        <section class="board-column" aria-labelledby="col-{{.StatusCode}}">
+          <h3 id="col-{{.StatusCode}}" class="board-column-title">
+            <span class="req-status req-{{.StatusCode}}">{{$.T.Tracker.StatusName .StatusCode}}</span>
+            <span class="board-count" data-count="{{.StatusCode}}">{{len .Items}}</span>
+          </h3>
+          <ul class="board-cards" role="list" data-column="{{.StatusCode}}" data-label="{{$.T.Tracker.StatusName .StatusCode}}">
+            {{range .Items}}
+            <li class="board-card" data-id="{{.ID}}">
+              <a class="board-card-link" href="/tracker/projects/{{$.Project.ID}}/requirements/{{.ID}}"><span class="code">{{.Code}}</span> <span>{{.Title}}</span></a>
+              <span class="board-card-meta">
+                <span class="priority-badge priority-{{.Priority.Code}}">{{$.T.Tracker.PriorityName .Priority.Code}}</span>
+                <span class="meta-line">{{.TestCount}} {{$.T.Tracker.TestCountLabel}}</span>
+              </span>
+            </li>
+            {{end}}
+          </ul>
+          <p class="empty-note" data-empty="{{.StatusCode}}"{{if .Items}} hidden{{end}}>{{$.T.Tracker.BoardEmpty}}</p>
+        </section>
+        {{end}}
+      </div>
+      <div class="visually-hidden" aria-live="polite" data-board-announcer></div>
+    </div>
+
+    {{if gt (len .Sprints) 1}}
+    <nav class="panel panel-muted" aria-labelledby="other-sprints-title">
+      <h2 id="other-sprints-title" class="form-title">{{.T.Tracker.OtherSprints}}</h2>
+      <ul class="item-list" role="list">
+        {{range .Sprints}}{{if ne .ID $.Board.Sprint.ID}}
+        <li>
+          <a class="code" href="/tracker/projects/{{$.Project.ID}}/sprints/{{.ID}}/board">{{.Code}}</a>
+          <span>{{.Name}}</span>
+          <span class="sprint-state sprint-{{.State.Code}}">{{$.T.Tracker.SprintStateName .State.Code}}</span>
+        </li>
+        {{end}}{{end}}
+      </ul>
+    </nav>
+    {{end}}
+    {{else}}
+    <div class="panel">
+      <h2 class="panel-title">{{.T.Tracker.BoardHeading}}</h2>
+      <p class="empty-note">{{.T.Tracker.NoBoard}}</p>
+      <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/sprints">{{.T.Tracker.TabSprints}} →</a></p>
+    </div>
+    {{end}}
+  </div>
+</section>
+{{end}}

@@ -116,3 +116,35 @@
   {{with .Form.Error "sprint" "goal"}}<div id="sprint-goal-error" class="field-error" role="alert">{{.}}</div>{{end}}
 </div>
 {{end}}
+
+{{/* Run history table. Needs .Runs, .Names and .Project. */}}
+{{define "run-history"}}
+{{if .Runs}}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th scope="col">{{.T.Tracker.ColRun}}</th>
+        <th scope="col">{{.T.Tracker.ColTitle}}</th>
+        <th scope="col">{{.T.Tracker.ColStartedBy}}</th>
+        <th scope="col">{{.T.Tracker.ColStarted}}</th>
+        <th scope="col">{{.T.Tracker.ColResults}}</th>
+        <th scope="col">{{.T.Tracker.ColStatus}}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{range .Runs}}
+      <tr>
+        <td class="code"><a href="/tracker/projects/{{$.Project.ID}}/runs/{{.ID}}">{{.Code}}</a></td>
+        <th scope="row">{{.TestCase.Title}}{{if .IsLatest}} <span class="tag">{{$.T.Tracker.LatestRun}}</span>{{end}}</th>
+        <td>{{or (index $.Names .StartedBy) .StartedBy}}</td>
+        <td><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.StartedAt.Format "2006-01-02 15:04"}}</time></td>
+        <td class="run-counts">{{.Passed}} {{$.T.Tracker.PassedCount}} · {{.Failed}} {{$.T.Tracker.FailedCount}} · {{.NotRun}} {{$.T.Tracker.NotRunCount}}</td>
+        <td><span class="test-status test-{{.Status.Code}}">{{$.T.Tracker.TestStatusName .Status.Code}}</span></td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{end}}
+{{end}}

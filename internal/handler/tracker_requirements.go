@@ -41,6 +41,8 @@ type trackerRequirementView struct {
 	// EpicChoices are the epics the requirement may move to: active ones plus
 	// its current epic.
 	EpicChoices []tracker.Epic
+	// Runs is the verification history: runs of the linked test cases.
+	Runs []tracker.RunSummary
 }
 
 // TrackerCreateEpic handles POST /tracker/projects/{project}/epics.
@@ -259,6 +261,11 @@ func (h *Handler) renderRequirement(w http.ResponseWriter, r *http.Request, stat
 		h.trackerError(w, r, err)
 		return
 	}
+	runs, err := h.tracker.RequirementRuns(r.Context(), actor, detail.ID, requirementID)
+	if err != nil {
+		h.trackerError(w, r, err)
+		return
+	}
 
 	view.PageTitle = item.Code() + " " + item.Title + " — " + view.PageTitle
 	form.setDefault("requirement", map[string]string{
@@ -272,6 +279,7 @@ func (h *Handler) renderRequirement(w http.ResponseWriter, r *http.Request, stat
 		projectView: view,
 		Item:        item,
 		EpicChoices: activeEpics(epics, item.EpicID),
+		Runs:        runs,
 	})
 }
 

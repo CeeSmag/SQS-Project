@@ -24,6 +24,7 @@ type TrackerText struct {
 	TabRequirements     string
 	TabTests            string
 	TabSprints          string
+	TabBoard            string
 	Archived            string
 	ArchivedProjectNote string
 	SaveButton          string
@@ -142,11 +143,48 @@ type TrackerText struct {
 	ClosedSprintNote     string
 	RequirementLabel     string
 
+	// Test runs and history.
+	StartRun         string
+	RunsHeading      string
+	NoRuns           string
+	RunLabel         string
+	ColRun           string
+	ColStartedBy     string
+	ColStarted       string
+	ColResults       string
+	LatestRun        string
+	SupersededNote   string
+	ArchivedTestNote string
+	BackToTest       string
+	ResultLabel      string
+	NoteLabel        string
+	NoteHint         string
+	SaveResult       string
+	RecordedBy       string
+	PassedCount      string
+	FailedCount      string
+	NotRunCount      string
+	HistoryHeading   string
+	NoHistory        string
+
+	// Sprint board.
+	BoardHeading   string
+	NoBoard        string
+	OpenBoard      string
+	BoardLive      string
+	BoardStopped   string
+	BoardUpdated   string
+	BoardNoScript  string
+	BoardEmpty     string
+	OtherSprints   string
+	TestCountLabel string
+
 	RoleNames        map[string]string
 	PriorityNames    map[string]string
 	StatusNames      map[string]string
 	TestStatusNames  map[string]string
 	SprintStateNames map[string]string
+	OutcomeNames     map[string]string
 
 	// Errors.
 	ErrRequired     string
@@ -157,6 +195,8 @@ type TrackerText struct {
 	ErrTooMany      string
 	ErrActiveExists string
 	ErrClosed       string
+	ErrNoSteps      string
+	ErrSuperseded   string
 	ErrNotFound     string
 	ErrForbidden    string
 	ErrArchived     string
@@ -199,6 +239,12 @@ func (t TrackerText) SprintStateName(code string) string {
 	return lookup(t.SprintStateNames, code)
 }
 
+// OutcomeName returns the localized name of a step outcome code, falling
+// back to the code itself.
+func (t TrackerText) OutcomeName(code string) string {
+	return lookup(t.OutcomeNames, code)
+}
+
 func lookup(names map[string]string, code string) string {
 	if name, ok := names[code]; ok {
 		return name
@@ -227,6 +273,7 @@ func turkishTracker() TrackerText {
 		TabRequirements:     "Gereksinimler",
 		TabTests:            "Test senaryoları",
 		TabSprints:          "Sprintler",
+		TabBoard:            "Pano",
 		Archived:            "Arşivde",
 		ArchivedProjectNote: "Bu proje arşivlendi; yönetici geri alana kadar salt okunurdur.",
 		SaveButton:          "Kaydet",
@@ -337,6 +384,40 @@ func turkishTracker() TrackerText {
 		ClosedSprintNote:     "Bu sprint kapandı ve artık değiştirilemez.",
 		RequirementLabel:     "Gereksinim",
 
+		StartRun:         "Testi çalıştır",
+		RunsHeading:      "Çalıştırma geçmişi",
+		NoRuns:           "Bu test henüz çalıştırılmadı.",
+		RunLabel:         "Çalıştırma",
+		ColRun:           "Çalıştırma",
+		ColStartedBy:     "Başlatan",
+		ColStarted:       "Başlangıç",
+		ColResults:       "Sonuçlar",
+		LatestRun:        "Son çalıştırma",
+		SupersededNote:   "Bu çalıştırma geçmişte kaldı; sonuçlar yalnızca son çalıştırmaya kaydedilir.",
+		ArchivedTestNote: "Test senaryosu arşivde; sonuç kaydedilemez.",
+		BackToTest:       "Test senaryosuna dön",
+		ResultLabel:      "Sonuç",
+		NoteLabel:        "Not",
+		NoteHint:         "Gözlenen gerçek sonuç veya kanıt bağlantısı.",
+		SaveResult:       "Sonucu kaydet",
+		RecordedBy:       "Kaydeden",
+		PassedCount:      "geçti",
+		FailedCount:      "kaldı",
+		NotRunCount:      "bekliyor",
+		HistoryHeading:   "Doğrulama geçmişi",
+		NoHistory:        "Bağlı testler henüz çalıştırılmadı.",
+
+		BoardHeading:   "Sprint panosu",
+		NoBoard:        "Panoyu görmek için önce bir sprint oluşturun.",
+		OpenBoard:      "Panoyu aç",
+		BoardLive:      "Canlı: her 5 saniyede güncellenir.",
+		BoardStopped:   "Canlı güncelleme durdu; sayfayı yenileyin.",
+		BoardUpdated:   "Son güncelleme",
+		BoardNoScript:  "Güncel durumu görmek için sayfayı yenileyin.",
+		BoardEmpty:     "Bu sütunda gereksinim yok.",
+		OtherSprints:   "Diğer sprintler",
+		TestCountLabel: "test",
+
 		RoleNames: map[string]string{
 			"pm":      "Proje Yöneticisi",
 			"analyst": "İş Analisti",
@@ -363,6 +444,11 @@ func turkishTracker() TrackerText {
 			"active":  "Aktif",
 			"closed":  "Kapandı",
 		},
+		OutcomeNames: map[string]string{
+			"not_run": "Çalıştırılmadı",
+			"passed":  "Geçti",
+			"failed":  "Kaldı",
+		},
 
 		ErrRequired:     "Bu alan zorunludur.",
 		ErrTooLong:      "Bu alan çok uzun.",
@@ -372,6 +458,8 @@ func turkishTracker() TrackerText {
 		ErrTooMany:      "Bir test senaryosu en fazla 50 adım içerebilir.",
 		ErrActiveExists: "Projede zaten aktif bir sprint var; önce onu kapatın.",
 		ErrClosed:       "Sprint kapandı; artık değiştirilemez.",
+		ErrNoSteps:      "Testi çalıştırmadan önce en az bir adım ekleyin.",
+		ErrSuperseded:   "Bu testin daha yeni bir çalıştırması var; sonucu orada kaydedin.",
 		ErrNotFound:     "Kayıt bulunamadı veya erişiminiz yok.",
 		ErrForbidden:    "Rolünüz bu işleme izin vermiyor.",
 		ErrArchived:     "Kayıt arşivde; değiştirmeden önce arşivden çıkarın.",
@@ -405,6 +493,7 @@ func englishTracker() TrackerText {
 		TabRequirements:     "Requirements",
 		TabTests:            "Test cases",
 		TabSprints:          "Sprints",
+		TabBoard:            "Board",
 		Archived:            "Archived",
 		ArchivedProjectNote: "This project is archived and read-only until a manager restores it.",
 		SaveButton:          "Save",
@@ -515,6 +604,40 @@ func englishTracker() TrackerText {
 		ClosedSprintNote:     "This sprint is closed and can no longer change.",
 		RequirementLabel:     "Requirement",
 
+		StartRun:         "Run test",
+		RunsHeading:      "Run history",
+		NoRuns:           "This test has not run yet.",
+		RunLabel:         "Run",
+		ColRun:           "Run",
+		ColStartedBy:     "Started by",
+		ColStarted:       "Started",
+		ColResults:       "Results",
+		LatestRun:        "Latest run",
+		SupersededNote:   "This run is history; results are recorded on the latest run only.",
+		ArchivedTestNote: "The test case is archived; results cannot be recorded.",
+		BackToTest:       "Back to the test case",
+		ResultLabel:      "Result",
+		NoteLabel:        "Note",
+		NoteHint:         "What actually happened, or a link to evidence.",
+		SaveResult:       "Save result",
+		RecordedBy:       "Recorded by",
+		PassedCount:      "passed",
+		FailedCount:      "failed",
+		NotRunCount:      "pending",
+		HistoryHeading:   "Verification history",
+		NoHistory:        "No linked test has run yet.",
+
+		BoardHeading:   "Sprint board",
+		NoBoard:        "Create a sprint to see the board.",
+		OpenBoard:      "Open board",
+		BoardLive:      "Live: refreshes every 5 seconds.",
+		BoardStopped:   "Live updates stopped; reload the page.",
+		BoardUpdated:   "Updated",
+		BoardNoScript:  "Reload the page to see the latest status.",
+		BoardEmpty:     "No requirements in this column.",
+		OtherSprints:   "Other sprints",
+		TestCountLabel: "tests",
+
 		RoleNames: map[string]string{
 			"pm":      "Project Manager",
 			"analyst": "Business Analyst",
@@ -541,6 +664,11 @@ func englishTracker() TrackerText {
 			"active":  "Active",
 			"closed":  "Closed",
 		},
+		OutcomeNames: map[string]string{
+			"not_run": "Not run",
+			"passed":  "Passed",
+			"failed":  "Failed",
+		},
 
 		ErrRequired:     "This field is required.",
 		ErrTooLong:      "This field is too long.",
@@ -550,6 +678,8 @@ func englishTracker() TrackerText {
 		ErrTooMany:      "A test case can have at most 50 steps.",
 		ErrActiveExists: "The project already has an active sprint; close it first.",
 		ErrClosed:       "The sprint is closed and can no longer change.",
+		ErrNoSteps:      "Add at least one step before running the test.",
+		ErrSuperseded:   "A newer run of this test exists; record results there.",
 		ErrNotFound:     "Not found, or you do not have access.",
 		ErrForbidden:    "Your role does not allow this action.",
 		ErrArchived:     "This record is archived; restore it before changing it.",

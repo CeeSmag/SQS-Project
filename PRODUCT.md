@@ -29,6 +29,9 @@ An unofficial student showcase web application for the **Istanbul Okan Universit
     - `/tracker/projects/{project}/tests`: test case list filtered by linked requirement, text and archived state, plus the new test case form for managers and QA.
     - `/tracker/projects/{project}/tests/{test}`: a test case with its linked requirements and ordered steps; managers and QA edit it, add, edit, move or delete steps, copy it, or archive it.
     - `/tracker/projects/{project}/sprints` and `/sprints/{sprint}`: sprint list and a sprint with its requirements; the manager creates, renames, starts and closes sprints and adds or removes requirements.
+    - `/tracker/projects/{project}/runs/{run}`: a test run started from a test case page; managers and QA record each step as passed or failed with a note. Test case and requirement pages show the run history.
+    - `/tracker/projects/{project}/board` and `/sprints/{sprint}/board`: the live sprint board, requirements grouped as waiting, failed and verified, refreshed every 5 seconds.
   - `GET /api/v1/projects/{project}/requirements`, `DELETE /api/v1/projects/{project}/requirements/{requirement}`: JSON list and archive; QA gets `403` from DELETE.
+  - `GET /api/v1/projects/{project}/sprints/{sprint}/board`: JSON sprint board polled by the board page.
   - `GET /healthz`, `GET /readyz`: Registered before auth middleware. `/healthz` always returns `200`; `/readyz` returns `200`, or `503` while the tracker database is unreachable.
 - **Tracker storage:** PostgreSQL when `DATABASE_URL` is set (embedded SQL migrations applied at startup under an advisory lock); otherwise an in-memory store that is lost on restart. `/app` shows which store is active. Users are the VibeHub login identities (`user_key`, email, name), recorded at sign-in; the tracker has no passwords of its own.
