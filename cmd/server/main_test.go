@@ -36,7 +36,10 @@ func TestRun_GracefulShutdownAndProbes(t *testing.T) {
 		)
 	}()
 
-	client := &http.Client{Timeout: 2 * time.Second}
+	// Startup derives one PBKDF2 hash (600k iterations) before serving, which
+	// takes seconds under -race on slow CI runners; the listener queues the
+	// probe until then.
+	client := &http.Client{Timeout: 15 * time.Second}
 	for _, path := range []string{"/healthz", "/readyz"} {
 		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+path, nil)
 		if err != nil {
