@@ -177,7 +177,8 @@ type TrackerText struct {
 	BoardNoScript  string
 	BoardEmpty     string
 	OtherSprints   string
-	TestCountLabel string
+	TestCountLabel string // after any count but 1
+	TestCountOne   string // after a count of 1
 
 	RoleNames        map[string]string
 	PriorityNames    map[string]string
@@ -417,6 +418,7 @@ func turkishTracker() TrackerText {
 		BoardEmpty:     "Bu sütunda gereksinim yok.",
 		OtherSprints:   "Diğer sprintler",
 		TestCountLabel: "test",
+		TestCountOne:   "test",
 
 		RoleNames: map[string]string{
 			"pm":      "Proje Yöneticisi",
@@ -637,6 +639,7 @@ func englishTracker() TrackerText {
 		BoardEmpty:     "No requirements in this column.",
 		OtherSprints:   "Other sprints",
 		TestCountLabel: "tests",
+		TestCountOne:   "test",
 
 		RoleNames: map[string]string{
 			"pm":      "Project Manager",

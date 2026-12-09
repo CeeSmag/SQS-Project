@@ -7,6 +7,7 @@
       data-board-src="{{.Source}}"
       data-project-base="/tracker/projects/{{.Project.ID}}"
       data-test-label="{{.T.Tracker.TestCountLabel}}"
+      data-test-label-one="{{.T.Tracker.TestCountOne}}"
       data-stopped-label="{{.T.Tracker.BoardStopped}}"
       data-updated-label="{{.T.Tracker.BoardUpdated}}">
       <div class="board-head">
@@ -31,7 +32,7 @@
               <a class="board-card-link" href="/tracker/projects/{{$.Project.ID}}/requirements/{{.ID}}"><span class="code">{{.Code}}</span> <span>{{.Title}}</span></a>
               <span class="board-card-meta">
                 <span class="priority-badge priority-{{.Priority.Code}}">{{$.T.Tracker.PriorityName .Priority.Code}}</span>
-                <span class="meta-line">{{.TestCount}} {{$.T.Tracker.TestCountLabel}}</span>
+                <span class="meta-line">{{.TestCount}} {{if eq .TestCount 1}}{{$.T.Tracker.TestCountOne}}{{else}}{{$.T.Tracker.TestCountLabel}}{{end}}</span>
               </span>
             </li>
             {{end}}

@@ -13,6 +13,11 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
+
+	// The runtime image has no zoneinfo files, so embed the zone database
+	// (about 450 KB) to load displayZone.
+	_ "time/tzdata"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
@@ -23,6 +28,10 @@ import (
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 	"github.com/okan-ceng/faculty-pcb-showcase/web"
 )
+
+// displayZone is the time zone tracker pages show times in: the department
+// and its users are in Istanbul, while the container clock runs on UTC.
+const displayZone = "Europe/Istanbul"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
@@ -50,6 +59,11 @@ func run(
 	cfg, err := config.LoadFromEnv(getenv, environ)
 	if err != nil {
 		return fmt.Errorf("loading config: %w", err)
+	}
+
+	location, err := time.LoadLocation(displayZone)
+	if err != nil {
+		return fmt.Errorf("loading display time zone: %w", err)
 	}
 
 	chatSvc := service.NewChatService(cfg.LLM(), nil)
@@ -89,6 +103,7 @@ func run(
 		Tracker:    tracker.NewService(trackerStore),
 		Ready:      ready,
 		StoreKind:  storeKind,
+		Location:   location,
 		Logger:     logger,
 	})
 	if err != nil {

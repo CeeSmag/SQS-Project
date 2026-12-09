@@ -54,6 +54,14 @@ func TestHandler_TrackerBoard(t *testing.T) {
 	env.post(userPM, "/tracker/projects/1/sprints", url.Values{"name": {"Sprint 1"}})
 
 	assertResponse(t, env.get(userAnalyst, "/tracker/projects/1/sprints/1/board?lang=en"), http.StatusOK, "", "Sprint board", "No requirements in this column.")
+
+	// REQ-01 gets one linked test, REQ-02 none: the count label follows the number.
+	env.seedTestCase(project.ID, 1)
+	env.post(userPM, "/tracker/projects/1/sprints/1/requirements", url.Values{"requirement": {"1"}})
+	env.post(userPM, "/tracker/projects/1/sprints/1/requirements", url.Values{"requirement": {"2"}})
+	assertResponse(t, env.get(userAnalyst, "/tracker/projects/1/sprints/1/board?lang=en"), http.StatusOK, "",
+		`data-test-label="tests"`, `data-test-label-one="test"`, ">1 test<", ">0 tests<")
+	assertResponse(t, env.get(userAnalyst, "/tracker/projects/1/sprints/1/board?lang=tr"), http.StatusOK, "", ">1 test<", ">0 test<")
 	assertResponse(t, env.get(userAnalyst, "/tracker/projects/1/sprints/9/board"), http.StatusNotFound, "")
 }
 

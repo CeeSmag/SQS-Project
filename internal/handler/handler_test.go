@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
@@ -133,6 +134,28 @@ func copyFS(t *testing.T, src fs.FS) fstest.MapFS {
 type fakeReady struct{ err error }
 
 func (f fakeReady) Ping(context.Context) error { return f.err }
+
+// TestNew_location checks that tracker pages print times in Deps.Location
+// while the machine-readable datetime attributes stay UTC.
+func TestNew_location(t *testing.T) {
+	t.Parallel()
+	istanbul := time.FixedZone("TRT", 3*60*60)
+	svc := tracker.NewService(memory.New())
+	h := newTestHandler(t, handler.Deps{Tracker: svc, Auth: headerAuth{}, Location: istanbul})
+	mux := http.NewServeMux()
+	h.RegisterTrackerRoutes(mux)
+	env := &trackerEnv{t: t, svc: svc, mux: mux}
+	project := env.seedProject()
+	_, signIn := env.seedRequirements(project.ID)
+
+	const layout = "2006-01-02 15:04"
+	rec := env.get(userPM, fmt.Sprintf("/tracker/projects/%d/requirements/%d", project.ID, signIn.ID))
+	assertResponse(t, rec, http.StatusOK, "",
+		`datetime="`+signIn.UpdatedAt.UTC().Format(time.RFC3339)+`">`+signIn.UpdatedAt.In(istanbul).Format(layout)+"</time>")
+	if utc := ">" + signIn.UpdatedAt.UTC().Format(layout) + "<"; strings.Contains(rec.Body.String(), utc) {
+		t.Errorf("body shows the UTC time %q", utc)
+	}
+}
 
 func TestHandler_HealthzAndReadyz(t *testing.T) {
 	t.Parallel()

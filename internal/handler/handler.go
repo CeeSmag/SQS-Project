@@ -4,6 +4,7 @@ package handler
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -13,6 +14,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
@@ -23,6 +25,9 @@ import (
 
 const (
 	maxFormBodyBytes = 64 << 10 // 64 KiB cap for chat and contact form submissions
+
+	displayTimeLayout = "2006-01-02 15:04"
+	displayDateLayout = "2006-01-02"
 )
 
 // ChatClient abstracts AI chat generation so handlers stay decoupled from
@@ -98,7 +103,10 @@ type Deps struct {
 	// StoreKind names the tracker storage shown on /app: StorePostgres or
 	// StoreMemory.
 	StoreKind string
-	Logger    *slog.Logger
+	// Location is the time zone tracker pages show times in; nil means UTC.
+	// The machine-readable datetime attributes are always UTC.
+	Location *time.Location
+	Logger   *slog.Logger
 }
 
 // Tracker storage names for Deps.StoreKind.
@@ -142,6 +150,7 @@ func New(deps Deps) (*Handler, error) {
 		"tracker_board.html",
 	}
 
+	funcs := displayFuncs(cmp.Or(deps.Location, time.UTC))
 	compiled := make(map[string]*template.Template, len(pages))
 	for _, page := range pages {
 		files := []string{"templates/layout.html", "templates/" + page}
@@ -149,7 +158,7 @@ func New(deps Deps) (*Handler, error) {
 			// Project pages share their header and tabs.
 			files = append(files, "templates/tracker_common.html")
 		}
-		tmpl, err := template.ParseFS(deps.Assets, files...)
+		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(deps.Assets, files...)
 		if err != nil {
 			return nil, fmt.Errorf("parsing template %s: %w", page, err)
 		}
@@ -277,4 +286,14 @@ func assetVersion(assets fs.FS) (string, error) {
 		}
 	}
 	return hex.EncodeToString(sum.Sum(nil))[:12], nil
+}
+
+// displayFuncs returns the template functions that print times for people.
+// Stored times are UTC and the container clock is UTC, so without them pages
+// would show times three hours behind Istanbul.
+func displayFuncs(loc *time.Location) template.FuncMap {
+	return template.FuncMap{
+		"localTime": func(t time.Time) string { return t.In(loc).Format(displayTimeLayout) },
+		"localDate": func(t time.Time) string { return t.In(loc).Format(displayDateLayout) },
+	}
 }

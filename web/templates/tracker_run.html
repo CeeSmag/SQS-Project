@@ -13,7 +13,7 @@
       </p>
       <p class="meta-line">
         {{.T.Tracker.ColStartedBy}}: {{or (index .Names .Run.StartedBy) .Run.StartedBy}} ·
-        <time datetime="{{.Run.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.Run.StartedAt.Format "2006-01-02 15:04"}}</time> ·
+        <time datetime="{{.Run.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .Run.StartedAt}}</time> ·
         <span class="run-counts">{{.Run.Passed}} {{.T.Tracker.PassedCount}} · {{.Run.Failed}} {{.T.Tracker.FailedCount}} · {{.Run.NotRun}} {{.T.Tracker.NotRunCount}}</span>
       </p>
       {{if not .Run.IsLatest}}
@@ -32,7 +32,7 @@
             {{with .Expected}}<p class="step-expected"><strong>{{$.T.Tracker.ExpectedLabel}}:</strong> {{.}}</p>{{end}}
             <p class="badge-row">
               <span class="test-status test-{{.Outcome.Code}}">{{$.T.Tracker.OutcomeName .Outcome.Code}}</span>
-              {{if .UpdatedAt}}<span class="meta-line">{{$.T.Tracker.RecordedBy}}: {{or (index $.Names .UpdatedBy) .UpdatedBy}} · <time datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{.UpdatedAt.Format "2006-01-02 15:04"}}</time></span>{{end}}
+              {{if .UpdatedAt}}<span class="meta-line">{{$.T.Tracker.RecordedBy}}: {{or (index $.Names .UpdatedBy) .UpdatedBy}} · <time datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .UpdatedAt}}</time></span>{{end}}
             </p>
             {{with .Note}}<p class="step-note"><strong>{{$.T.Tracker.NoteLabel}}:</strong> {{.}}</p>{{end}}
             {{if $.CanRecord}}

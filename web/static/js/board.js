@@ -65,7 +65,8 @@
     priority.textContent = requirement.priority_label;
     const tests = document.createElement("span");
     tests.className = "meta-line";
-    tests.textContent = `${requirement.test_count} ${board.dataset.testLabel}`;
+    const testLabel = requirement.test_count === 1 ? board.dataset.testLabelOne : board.dataset.testLabel;
+    tests.textContent = `${requirement.test_count} ${testLabel}`;
     meta.append(priority, tests);
 
     item.append(link, meta);

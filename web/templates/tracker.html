@@ -37,7 +37,7 @@
               <th scope="row"><a href="/tracker/projects/{{.ID}}">{{.Name}}</a>{{if .IsArchived}} <span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}</th>
               <td><span class="role-badge role-{{.RoleCode}}">{{$.T.Tracker.RoleName .RoleCode}}</span></td>
               <td class="num">{{.MemberCount}}</td>
-              <td><time datetime="{{.CreatedAt.Format "2006-01-02"}}">{{.CreatedAt.Format "2006-01-02"}}</time></td>
+              <td><time datetime="{{localDate .CreatedAt}}">{{localDate .CreatedAt}}</time></td>
             </tr>
             {{end}}
           </tbody>

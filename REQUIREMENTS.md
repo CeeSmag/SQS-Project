@@ -113,6 +113,7 @@ The CENG413 term project (`TermProject.pdf`) is a tracker for requirements, spri
 - **JSON API:** `GET /api/v1/projects/{project}/requirements` returns the filtered list (`{"requirements": [...]}`, never `null`); `DELETE /api/v1/projects/{project}/requirements/{requirement}` archives the requirement (`204`); `GET /api/v1/projects/{project}/sprints/{sprint}/board` returns the board (`{"sprint", "columns": [{"status", "label", "requirements"}], "total"}`, empty columns as `[]`). Errors are JSON `{"error": code, "message": text}` with the same statuses as the pages (`401`, `403`, `404`, `409`, `422`).
 - **Storage:** With `DATABASE_URL` set, data lives in PostgreSQL via `pgx/v5` (`pgxpool`, at most 10 connections). Numbered SQL migrations are embedded in the binary and applied at startup inside a transaction each, under a PostgreSQL advisory lock so concurrent replicas do not race; startup waits up to 60 s for the database. Without it, an in-memory store is used and `/app` says so. `DATABASE_URL` MUST never be logged or rendered.
 - **CSRF:** State-changing requests pass through Go's `http.CrossOriginProtection`, which rejects cross-site form posts with `403`.
+- **Times:** Pages show times in Istanbul time (`Europe/Istanbul`), whatever the server clock's zone; `<time datetime>` attributes and the JSON API stay in UTC. Counts read naturally in each language ("1 test", "2 tests"; Turkish "1 test", "2 test").
 
 ### 3.4 Showcase routes (`SH-01` … `SH-06`)
 The site shell around the tracker, from `sample-prompt.md`.
