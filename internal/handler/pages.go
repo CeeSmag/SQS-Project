@@ -289,9 +289,14 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// Login sends the browser to the VibeHub login page when VK_AUTH_URL and
-// VK_AUTH_PATH are set; otherwise it redirects cleanly to "/".
+// Login shows the built-in sign-in form when accounts are on, sends the
+// browser to the VibeHub login page when SSO is on, and otherwise redirects
+// cleanly to "/".
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	if h.accounts != nil {
+		h.loginPage(w, r)
+		return
+	}
 	if h.auth == nil || !h.auth.IsEnabled() {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return
@@ -333,9 +338,14 @@ func (h *Handler) AuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Logout clears the app session and, when SSO is enabled, ends the VibeHub
-// SSO session too, which returns the browser to the home page.
+// Logout ends the built-in session (POST only), or clears the app session
+// and ends the VibeHub SSO session too when SSO is on. Either way the browser
+// returns to the home page.
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	if h.accounts != nil {
+		h.logOutAccount(w, r)
+		return
+	}
 	if h.auth == nil || !h.auth.IsEnabled() {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 		return

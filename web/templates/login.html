@@ -1,0 +1,35 @@
+{{define "content"}}
+<section class="page-hero">
+  <div class="container">
+    <h1 class="page-title">{{.T.Account.LoginTitle}}</h1>
+    <p class="page-lead">{{.T.Account.LoginLead}}</p>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="panel account-panel">
+      {{if .ErrorMessage}}
+        <div class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.ErrorMessage}}</span></div>
+      {{end}}
+
+      <form class="form-grid" method="POST" action="/login">
+        <input type="hidden" name="next" value="{{.Next}}">
+        <div class="field">
+          <label for="email">{{.T.Account.EmailLabel}}</label>
+          <input id="email" name="email" type="email" autocomplete="username" maxlength="254" value="{{.Email}}" required autofocus>
+        </div>
+        <div class="field">
+          <label for="password">{{.T.Account.PasswordLabel}}</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+        </div>
+        <div>
+          <button class="btn btn-primary" type="submit">{{.T.Account.LoginButton}}</button>
+        </div>
+      </form>
+
+      <p class="account-switch">{{.T.Account.NoAccount}} <a href="/signup">{{.T.Account.SignupLink}}</a></p>
+    </div>
+  </div>
+</section>
+{{end}}

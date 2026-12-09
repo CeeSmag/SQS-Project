@@ -7,13 +7,15 @@ cmd/server/         -> Composition root: config load, slog JSON logger, DI wirin
 internal/config/    -> Typed env-var loading & presence-only Component status (zero secret retention in UI)
 internal/i18n/      -> Turkish (default) and English catalog, query/cookie resolution
 internal/theme/     -> light/dark choice from ?theme= or the theme cookie (unset = follow the OS)
-internal/service/   -> VibeHub integrations: ChatService (AI gateway, VK_LLM_*), MailService (mail gateway, VK_MAIL_*), AuthService (login proxy, VK_AUTH_*)
+internal/account/   -> Built-in sign-in: accounts, PBKDF2 password hashes, database sessions, failed-sign-in lockout, Store interfaces
+internal/account/accounttest/ -> Account store contract tests shared by both stores
+internal/service/   -> VibeHub integrations: ChatService (AI gateway, VK_LLM_*), MailService (mail gateway, VK_MAIL_*), AuthService (login proxy, VK_AUTH_*); PasswordAuth (session cookie for the built-in accounts)
 internal/tracker/   -> Tracker domain: types, roles, validation, status rules, Service (permission checks), Store interfaces
 internal/tracker/trackertest/ -> Store contract tests shared by every Store implementation
-internal/store/memory/   -> In-memory tracker Store (tests, and local runs without DATABASE_URL)
-internal/store/postgres/ -> pgxpool tracker Store, embedded numbered SQL migrations applied at startup
-internal/handler/   -> Thin HTTP handlers consuming small interfaces (ChatClient, MailSender, AuthProvider, Tracker, ReadinessChecker)
-internal/server/    -> Go 1.22+ ServeMux routing, security headers, logging, panic recovery, optional SSO middleware
+internal/store/memory/   -> In-memory tracker and account Store (tests, and local runs without DATABASE_URL)
+internal/store/postgres/ -> pgxpool tracker and account Store, embedded numbered SQL migrations applied at startup
+internal/handler/   -> Thin HTTP handlers consuming small interfaces (ChatClient, MailSender, AuthProvider, AccountProvider, Tracker, ReadinessChecker)
+internal/server/    -> Go 1.22+ ServeMux routing, security headers, logging, panic recovery, sign-in middleware (AuthGate)
 web/                -> Embedded html/template views and self-hosted fonts/CSS/JS/SVGs (//go:embed)
 ```
 
@@ -29,9 +31,10 @@ Incoming HTTP Request
                           ├── GET /healthz         ──▶ 200 OK (bypasses auth)
                           ├── GET /readyz          ──▶ 200, or 503 when the tracker database does not answer (bypasses auth)
                           ├── GET /static/*        ──▶ embedded self-hosted assets
-                          ├── GET /login, /logout  ──▶ SSO flow routes
-                          ├── GET /auth/callback   ──▶ one-time code → signed session cookie
-                          └── /                    ──▶ optional authMiddleware (only if VK_AUTH_URL & VK_AUTH_PATH set;
+                          ├── GET/POST /login, /signup, POST /logout ──▶ sign-in routes
+                          ├── GET /auth/callback   ──▶ SSO only: one-time code → signed session cookie
+                          └── /                    ──▶ authMiddleware unless AUTH_MODE=off
+                                                        (AuthGate.Authenticate once per request;
                                                         page loads → /login, other requests → 401)
                                                         └── appMux (/, /chat, /mail, /app, /tracker…)
 ```
@@ -52,7 +55,7 @@ Incoming HTTP Request
 - Stores return whole project lists and the service filters and joins in Go. Project sizes in this course are small, and it keeps both stores simple and identical.
 - `handler.RegisterTrackerRoutes` owns the tracker route table, so handler tests drive the real routes. Form actions are POSTs that answer `303` on success; a `ValidationError` re-renders the page with `422`, keeping the input (`formState`). The JSON API under `/api/v1/` reuses the same service calls and status mapping and answers errors as `{"error","message"}`.
 - Times are stored in UTC and the container clock runs on UTC. Templates print them through `localTime` / `localDate` in `handler.Deps.Location`, which `cmd/server` sets to `Europe/Istanbul`; the zone database is embedded with `time/tzdata` because the Alpine runtime image has no zoneinfo files. The board's "updated" clock is drawn by `board.js` in the browser's own zone.
-- Users come from the VibeHub login: `AuthService.CompleteLogin` returns the identity and the callback upserts it. A failed upsert is logged and does not block sign-in.
+- Users are rows of the `users` table. Built-in accounts are created there at sign-up with a password hash, so a manager can add them by email at once. With SSO, `AuthService.CompleteLogin` returns the identity and the callback upserts it; a failed upsert is logged and does not block sign-in.
 
 ### Feature map
 
@@ -67,7 +70,15 @@ Incoming HTTP Request
 
 Both stores pass the contract suite in `internal/tracker/trackertest`; `TestHandler_trackerDemoPath` drives the demo from the brief end to end (project → requirement → test → sprint → run → failed step → board).
 
-## Login Sessions
+## Sign-in
+
+- `AUTH_MODE` (`config.AuthMode`) picks the sign-in: `password` (default), `sso` (default when `VK_AUTH_*` is injected) or `off`. `cmd/server` builds the one that is active and hands it to the server as an `AuthGate` and to the handler as `Accounts` or `Auth`.
+- Built-in accounts (`internal/account`): `Service` validates sign-up input, hashes passwords with standard-library PBKDF2-HMAC-SHA256 (600,000 iterations, 16-byte salt, encoded with its work factor so it can be raised later) and compares in constant time. An unknown email is checked against a dummy hash so it takes as long as a wrong password, and both give `ErrInvalidCredentials`. Five failures for one email within 15 minutes lock it (`ErrTooManyAttempts`); the count lives in process memory, which matches the single replica.
+- Sessions are random 32-byte tokens. The cookie (`tracker_session`, HttpOnly, SameSite=Lax, Secure over HTTPS) holds the token; the `sessions` table (migration `0005`) holds only its SHA-256, the user and the expiry, so a copy of the table cannot sign anyone in. Sessions survive restarts, need no secret, and `POST /logout` deletes the row. Expired rows are deleted at each sign-in.
+- `service.PasswordAuth` adapts this to HTTP. The middleware calls `Authenticate` once per request and puts the user key in the request context, so later lookups in the same request do not query the database again.
+- `store/memory` and `store/postgres` both pass `accounttest.StoreContract`. A partial unique index keeps one password account per email (`lower(email)`), and the store maps a duplicate to `ErrEmailTaken`.
+
+### VibeHub SSO sessions
 
 - The VibeHub edge does not authenticate requests for the app, so the app owns the session. After the login proxy returns `?code=`, `AuthService.CompleteLogin` posts it to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/token` and stores only `user_key` and an expiry in a cookie signed with HMAC-SHA256.
 - Signed cookies need no shared store: every replica with the same `SESSION_SECRET` verifies them, which keeps the service stateless. No request header is ever treated as proof of identity.

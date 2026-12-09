@@ -186,6 +186,7 @@ type Bundle struct {
 	FooterDisclaimer  string
 	FooterNoteTR      string
 	Tracker           TrackerText
+	Account           AccountText
 }
 
 // Pillar describes one highlight card in the landing page department intro.
@@ -350,6 +351,7 @@ func turkishBundle() Bundle {
 		FooterDisclaimer: DisclaimerText,
 		FooterNoteTR:     "Gayriresmi öğrenci demosu. İstanbul Okan Üniversitesi ile resmi bir bağı yoktur.",
 		Tracker:          turkishTracker(),
+		Account:          turkishAccount(),
 	}
 }
 
@@ -492,5 +494,6 @@ func englishBundle() Bundle {
 		FooterDisclaimer: DisclaimerText,
 		FooterNoteTR:     "",
 		Tracker:          englishTracker(),
+		Account:          englishAccount(),
 	}
 }

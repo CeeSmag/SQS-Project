@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
@@ -75,6 +76,28 @@ type AuthProvider interface {
 	AuthSession
 }
 
+// AccountFlow signs users up, in and out with the app's own accounts.
+type AccountFlow interface {
+	SignUp(w http.ResponseWriter, r *http.Request, in account.SignUpInput) error
+	LogIn(w http.ResponseWriter, r *http.Request, email, password string) error
+	LogOut(w http.ResponseWriter, r *http.Request) error
+}
+
+// AccountProvider is the built-in email and password sign-in: session state
+// plus the account flow.
+type AccountProvider interface {
+	AuthState
+	AuthIdentity
+	AccountFlow
+}
+
+// signInState is what pages need to know about the visitor, whichever
+// sign-in is active.
+type signInState interface {
+	AuthState
+	AuthIdentity
+}
+
 // ReadinessChecker reports whether a backing dependency can serve traffic.
 type ReadinessChecker interface {
 	Ping(ctx context.Context) error
@@ -82,9 +105,10 @@ type ReadinessChecker interface {
 
 // Compile-time assertions guaranteeing service types satisfy consumer interfaces.
 var (
-	_ ChatClient   = (*service.ChatService)(nil)
-	_ MailSender   = (*service.MailService)(nil)
-	_ AuthProvider = (*service.AuthService)(nil)
+	_ ChatClient      = (*service.ChatService)(nil)
+	_ MailSender      = (*service.MailService)(nil)
+	_ AuthProvider    = (*service.AuthService)(nil)
+	_ AccountProvider = (*service.PasswordAuth)(nil)
 )
 
 // Deps groups dependencies required to construct a Handler.
@@ -93,7 +117,11 @@ type Deps struct {
 	Components []config.Component
 	Chat       ChatClient
 	Mail       MailSender
-	Auth       AuthProvider
+	// Auth is the VibeHub SSO login; Accounts is the built-in email and
+	// password sign-in. At most one is used: Accounts wins when both are
+	// set, and with neither every visitor is the local user.
+	Auth     AuthProvider
+	Accounts AccountProvider
 	// Tracker backs the /tracker pages and the tracker API; when nil they
 	// answer 404. Tests use the real service over the memory store, so no
 	// interface is needed.
@@ -123,6 +151,7 @@ type Handler struct {
 	chat         ChatClient
 	mail         MailSender
 	auth         AuthProvider
+	accounts     AccountProvider
 	tracker      *tracker.Service
 	ready        ReadinessChecker
 	storeKind    string
@@ -137,6 +166,8 @@ func New(deps Deps) (*Handler, error) {
 		"chat.html",
 		"mail.html",
 		"app.html",
+		"login.html",
+		"signup.html",
 		"tracker.html",
 		"tracker_project.html",
 		"tracker_epic.html",
@@ -185,6 +216,7 @@ func New(deps Deps) (*Handler, error) {
 		chat:         deps.Chat,
 		mail:         deps.Mail,
 		auth:         deps.Auth,
+		accounts:     deps.Accounts,
 		tracker:      deps.Tracker,
 		ready:        deps.Ready,
 		storeKind:    deps.StoreKind,
@@ -221,8 +253,9 @@ func (h *Handler) resolveBaseView(
 		theme.SetCookie(w, r, mode)
 	}
 
-	authEnabled := h.auth != nil && h.auth.IsEnabled()
-	isAuthenticated := h.auth == nil || h.auth.IsAuthenticated(r)
+	signIn := h.signIn()
+	authEnabled := signIn != nil
+	isAuthenticated := signIn == nil || signIn.IsAuthenticated(r)
 
 	return baseView{
 		PageTitle:       pageTitle,
@@ -234,6 +267,17 @@ func (h *Handler) resolveBaseView(
 		AuthEnabled:     authEnabled,
 		IsAuthenticated: isAuthenticated,
 	}
+}
+
+// signIn returns the active sign-in, or nil when sign-in is off.
+func (h *Handler) signIn() signInState {
+	if h.accounts != nil {
+		return h.accounts
+	}
+	if h.auth != nil && h.auth.IsEnabled() {
+		return h.auth
+	}
+	return nil
 }
 
 func (h *Handler) render(

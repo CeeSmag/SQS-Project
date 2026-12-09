@@ -119,6 +119,12 @@ func (a *AuthService) IsAuthenticated(r *http.Request) bool {
 	return ok
 }
 
+// Authenticate reports whether the request carries a valid session. The
+// signed cookie is cheap to verify again, so the request is returned as is.
+func (a *AuthService) Authenticate(r *http.Request) (*http.Request, bool) {
+	return r, a.IsAuthenticated(r)
+}
+
 // UserKey returns the VibeHub user_key from the request's valid, unexpired
 // session cookie. It reports false when login is off or the cookie is missing,
 // forged, tampered with, or expired.

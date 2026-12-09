@@ -19,6 +19,7 @@ import (
 	// (about 450 KB) to load displayZone.
 	_ "time/tzdata"
 
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/server"
@@ -68,17 +69,8 @@ func run(
 
 	chatSvc := service.NewChatService(cfg.LLM(), nil)
 	mailSvc := service.NewMailService(cfg.Mail(), nil)
-	authSvc := service.NewAuthService(cfg.Auth(), nil)
-	if authSvc.IsEnabled() && authSvc.UsesEphemeralKey() {
-		logger.WarnContext(
-			ctx,
-			"session secret unset",
-			"effect", "login sessions end on restart and are not shared between replicas",
-		)
-	}
-
 	var (
-		trackerStore tracker.Store
+		trackerStore appStore
 		ready        handler.ReadinessChecker
 		storeKind    = handler.StoreMemory
 	)
@@ -94,12 +86,18 @@ func run(
 		trackerStore = memory.New()
 	}
 
+	signIn, err := newSignIn(ctx, cfg, trackerStore, logger)
+	if err != nil {
+		return err
+	}
+
 	h, err := handler.New(handler.Deps{
 		Assets:     web.Assets,
 		Components: cfg.Components(),
 		Chat:       chatSvc,
 		Mail:       mailSvc,
-		Auth:       authSvc,
+		Auth:       signIn.sso,
+		Accounts:   signIn.accounts,
 		Tracker:    tracker.NewService(trackerStore),
 		Ready:      ready,
 		StoreKind:  storeKind,
@@ -114,7 +112,7 @@ func run(
 		Addr:    cfg.Addr(),
 		Assets:  web.Assets,
 		Handler: h,
-		Auth:    authSvc,
+		Auth:    signIn.gate,
 		Logger:  logger,
 	})
 	if err != nil {
@@ -136,7 +134,7 @@ func run(
 			ctx,
 			"http server starting",
 			"addr", ln.Addr().String(),
-			"auth_enabled", authSvc.IsEnabled(),
+			"auth_mode", cfg.AuthMode().String(),
 			"llm_configured", chatSvc.IsConfigured(),
 			"mail_configured", mailSvc.IsConfigured(),
 			"tracker_store", storeKind,
@@ -163,5 +161,46 @@ func run(
 		}
 		logger.Info("http server stopped cleanly")
 		return nil
+	}
+}
+
+// appStore is what the tracker and the built-in accounts need from storage;
+// the memory and PostgreSQL stores both provide it.
+type appStore interface {
+	tracker.Store
+	account.Store
+}
+
+// signInWiring holds the active sign-in in the three shapes its consumers
+// take. Fields for an inactive mode stay nil interfaces.
+type signInWiring struct {
+	gate     server.AuthGate
+	sso      handler.AuthProvider
+	accounts handler.AccountProvider
+}
+
+// newSignIn builds the sign-in chosen by AUTH_MODE.
+func newSignIn(ctx context.Context, cfg *config.Config, store account.Store, logger *slog.Logger) (signInWiring, error) {
+	switch cfg.AuthMode() {
+	case config.AuthModeSSO:
+		sso := service.NewAuthService(cfg.Auth(), nil)
+		if sso.UsesEphemeralKey() {
+			logger.WarnContext(
+				ctx,
+				"session secret unset",
+				"effect", "login sessions end on restart and are not shared between replicas",
+			)
+		}
+		return signInWiring{gate: sso, sso: sso}, nil
+	case config.AuthModePassword:
+		accounts, err := account.NewService(store, account.Options{})
+		if err != nil {
+			return signInWiring{}, fmt.Errorf("initializing accounts: %w", err)
+		}
+		password := service.NewPasswordAuth(accounts, logger)
+		return signInWiring{gate: password, accounts: password}, nil
+	default:
+		logger.WarnContext(ctx, "sign-in off", "effect", "every visitor acts as the local user")
+		return signInWiring{}, nil
 	}
 }

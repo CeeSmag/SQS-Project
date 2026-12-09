@@ -69,7 +69,13 @@ Open in a browser:
 - AI Chat: <http://localhost:8080/chat>
 - Contact: <http://localhost:8080/mail>
 - Control Panel: <http://localhost:8080/app>
-- Tracker: <http://localhost:8080/tracker> (in-memory store and a single local user when `DATABASE_URL` and login are unset)
+- Tracker: <http://localhost:8080/tracker> (create an account at <http://localhost:8080/signup> first; without `DATABASE_URL` accounts and data live in memory and are lost on restart)
+
+To skip sign-in while developing, start with `AUTH_MODE=off`: every visitor then acts as one local user.
+
+```bash
+AUTH_MODE=off go run ./cmd/server
+```
 
 To see the "Configured" states on `/app`, restart with dummy values (presence only; the values are never displayed):
 
@@ -88,9 +94,9 @@ Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://l
 
 ### Tracker Demo (Term Project)
 
-The tracker covers the brief's 24 required features (`FR-01` … `FR-24` in [REQUIREMENTS.md](./REQUIREMENTS.md#31-tracker-required-features-fr-01--fr-24)) plus roles and permissions. With login off you are the single local user and the project manager of every project you create, so one browser can walk the whole demo:
+The tracker covers the brief's 24 required features (`FR-01` … `FR-24` in [REQUIREMENTS.md](./REQUIREMENTS.md#31-tracker-required-features-fr-01--fr-24)) plus roles and permissions. You are the project manager of every project you create, so one account can walk the whole demo:
 
-1. Open <http://localhost:8080/tracker> and create a project.
+1. Open <http://localhost:8080/signup>, create an account, and create a project on the tracker page that opens.
 2. On the project page, add an epic (`EP-01`).
 3. Open **Requirements** and write a requirement under `EP-01` with acceptance criteria (`REQ-01`).
 4. Open **Tests**, write a test case linked to `REQ-01` (`TC-01`), and add two steps.
@@ -98,7 +104,7 @@ The tracker covers the brief's 24 required features (`FR-01` … `FR-24` in [REQ
 6. Open **Board** in a second window: `REQ-01` waits for tests.
 7. On `TC-01`, start a run, mark step 1 passed and step 2 failed. Within 5 seconds `REQ-01` moves to **Failed** on the board; mark step 2 passed and it moves to **Verified**.
 
-With login on (VibeHub "Require authentication"), each person signs in once, then the project manager adds them by email as analyst or QA. Analysts write requirements; QA write and run tests; QA cannot archive a requirement (`403` on the page and on `DELETE /api/v1/projects/{project}/requirements/{requirement}`).
+To try the roles, create a second account in a private window; the project manager adds it by email as analyst or QA on the project page. Analysts write requirements; QA write and run tests; QA cannot archive a requirement (`403` on the page and on `DELETE /api/v1/projects/{project}/requirements/{requirement}`).
 
 On VibeHub, add a PostgreSQL component and link it to the service: VibeHub injects `DATABASE_URL`, and the app applies its migrations at startup. Without it the tracker runs on the in-memory store and loses its data on every restart.
 
@@ -145,9 +151,10 @@ All runtime configuration is supplied via environment variables. Never commit `.
 | `LLM_MODEL` | first allowed model, else `gpt-4o-mini` | Preferred model; ignored when it is not in the allowed list |
 | `VK_MAIL_API_URL` + `VK_MAIL_TOKEN` | unset | VibeHub mail gateway. *Injected when mail is enabled for the service* |
 | `CONTACT_EMAIL` | unset | Inbox that receives contact-form messages. `/mail` is enabled only when this and the mail gateway are set |
-| `VK_AUTH_URL` + `VK_AUTH_PATH` | unset | Turns on login for every page except probes and static files. *Injected when "Require authentication" is on* |
-| `VK_APP_URL` | request origin | Public address used to build the login `return_to`. *Injected* |
-| `SESSION_SECRET` | random per process | 32+ byte key that signs login sessions. Set it when running more than one replica, or sessions end on every restart |
+| `AUTH_MODE` | `password` (`sso` when `VK_AUTH_*` is set) | How people sign in: `password` = the app's own accounts (email and password, sessions in the database); `sso` = VibeHub login proxy; `off` = no sign-in, everyone is one local user (local development only). Any other value stops startup |
+| `VK_AUTH_URL` + `VK_AUTH_PATH` | unset | VibeHub login proxy for `AUTH_MODE=sso`. *Injected when "Require authentication" is on; the university setup has no SSO provider* |
+| `VK_APP_URL` | request origin | Public address used to build the SSO `return_to`. *Injected* |
+| `SESSION_SECRET` | random per process | SSO only: 32+ byte key that signs SSO sessions. Built-in accounts need no secret |
 | `DATABASE_URL` | unset | PostgreSQL store for `/tracker` (migrations run at startup; `/readyz` answers `503` while the database is unreachable). Unset = in-memory store that is lost on restart. The value is never logged or displayed |
 | `REDIS_URL` | unset | Presence-only status shown on `/app` |
 | `RUSTFS_*` | unset | Presence-only status shown on `/app` |
@@ -166,6 +173,7 @@ The course allows AI assistants under four rules: explain every line, keep this 
 | 2026-12-08 | Claude Code | Projects, epics, requirements, members, test cases, steps, sprints (`01cd6c3`, `dca507c`) | Asked for every gate per milestone before each push; checked the board scope against the brief, not `sample-prompt.md` | The demo test posted the member form field as `member` instead of `user`. Caught by the failing test. |
 | 2026-12-08 | Claude Code | Test runs, derived status, live board, history (`8577d7f`) | Kept polling (5 s) instead of server push so the app stays stateless | The run page showed the run's starter as the person who recorded each step, and showed the raw key `local` instead of the local user's name. Caught in a browser check of the demo path; a regression test now covers the name. |
 | 2026-12-08 | Claude Code | Requirement renumbering (`FR-01` … `FR-24`, showcase `SH-nn`), README run steps and this log | Reviewed the feature split per block against the brief | — |
+| 2026-12-09 | Claude Code | Built-in sign-in: accounts, password hashing, database sessions, sign-in and sign-up pages | We asked VibeHub for SSO; the university has no SSO provider, so we chose the app's own accounts, open sign-up, standard-library PBKDF2 instead of a new dependency, and sessions in the database instead of a signing secret | — |
 
 ## Documentation
 

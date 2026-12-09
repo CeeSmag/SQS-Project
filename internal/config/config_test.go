@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -35,7 +36,7 @@ func TestLoadFromEnv(t *testing.T) {
 				"rustfs":   false,
 				"llm":      false,
 				"mail":     false,
-				"auth":     false,
+				"auth":     true, // built-in password sign-in is the default
 			},
 		},
 		{
@@ -75,7 +76,7 @@ func TestLoadFromEnv(t *testing.T) {
 			wantPort: config.DefaultPort,
 			wantAuth: false,
 			wantComponents: map[string]bool{
-				"auth": false,
+				"auth": true, // falls back to password sign-in, not SSO
 			},
 		},
 		{
@@ -242,6 +243,77 @@ func TestLoadFromEnv_LLMModel(t *testing.T) {
 			}
 			if !slices.Equal(llm.AvailableModels, tt.wantModels) {
 				t.Errorf("AvailableModels = %q, want %q", llm.AvailableModels, tt.wantModels)
+			}
+		})
+	}
+}
+
+func TestLoadFromEnv_AuthMode(t *testing.T) {
+	t.Parallel()
+
+	sso := map[string]string{"VK_AUTH_URL": "https://sso.internal", "VK_AUTH_PATH": "proj-1/web"}
+	with := func(base map[string]string, mode string) map[string]string {
+		env := map[string]string{"AUTH_MODE": mode}
+		maps.Copy(env, base)
+		return env
+	}
+
+	tests := []struct {
+		name    string
+		env     map[string]string
+		want    config.AuthMode
+		wantErr error
+	}{
+		{name: "unset without sso means password", env: map[string]string{}, want: config.AuthModePassword},
+		{name: "unset with sso means sso", env: sso, want: config.AuthModeSSO},
+		{name: "off", env: with(nil, "off"), want: config.AuthModeOff},
+		{name: "password wins over sso", env: with(sso, " Password "), want: config.AuthModePassword},
+		{name: "explicit sso", env: with(sso, "sso"), want: config.AuthModeSSO},
+		{name: "sso without proxy settings", env: with(nil, "sso"), wantErr: config.ErrInvalidAuthMode},
+		{name: "unknown value", env: with(nil, "open"), wantErr: config.ErrInvalidAuthMode},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg, err := config.LoadFromEnv(func(k string) string { return tt.env[k] }, nil)
+			if tt.wantErr != nil {
+				if !errors.Is(err, tt.wantErr) {
+					t.Fatalf("LoadFromEnv() error = %v, want %v", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("LoadFromEnv() unexpected error = %v", err)
+			}
+			if got := cfg.AuthMode(); got != tt.want {
+				t.Errorf("AuthMode() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestAuthMode_String(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		mode config.AuthMode
+		want string
+	}{
+		{name: "unknown", mode: config.AuthModeUnknown, want: "unknown"},
+		{name: "off", mode: config.AuthModeOff, want: "off"},
+		{name: "password", mode: config.AuthModePassword, want: "password"},
+		{name: "sso", mode: config.AuthModeSSO, want: "sso"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.mode.String(); got != tt.want {
+				t.Errorf("String() = %q, want %q", got, tt.want)
 			}
 		})
 	}

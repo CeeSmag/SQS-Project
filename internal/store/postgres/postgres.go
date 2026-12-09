@@ -1,5 +1,5 @@
-// Package postgres is the tracker.Store backed by the VibeHub PostgreSQL
-// component (DATABASE_URL). Open waits for the database, applies the embedded
+// Package postgres is the tracker.Store and account.Store backed by the
+// VibeHub PostgreSQL component (DATABASE_URL). Open waits for the database, applies the embedded
 // migrations under an advisory lock, and returns a pooled store that is safe
 // to share between requests and replicas.
 package postgres

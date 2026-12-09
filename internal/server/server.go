@@ -1,5 +1,5 @@
 // Package server wires HTTP routing, security headers, structured request
-// logging, panic recovery, optional SSO middleware, and hardened http.Server
+// logging, panic recovery, optional sign-in middleware, and hardened http.Server
 // timeouts. Health endpoints (/healthz and /readyz) are always registered
 // before any authentication middleware.
 package server
@@ -29,13 +29,28 @@ const (
 	cspPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 )
 
+// AuthGate decides whether a request may reach the application pages.
+// Authenticate runs once per request; the request it returns carries what
+// later lookups in the same request need, so the session is read only once.
+type AuthGate interface {
+	IsEnabled() bool
+	Authenticate(r *http.Request) (*http.Request, bool)
+}
+
+// Compile-time checks that both sign-in services can guard the pages.
+var (
+	_ AuthGate = (*service.AuthService)(nil)
+	_ AuthGate = (*service.PasswordAuth)(nil)
+)
+
 // Options groups the dependencies needed to construct the HTTP server.
 type Options struct {
 	Addr    string
 	Assets  fs.FS
 	Handler *handler.Handler
-	Auth    handler.AuthProvider
-	Logger  *slog.Logger
+	// Auth guards the application pages; nil or disabled means open.
+	Auth   AuthGate
+	Logger *slog.Logger
 }
 
 // New builds a hardened *http.Server with health probes mounted ahead of any
@@ -79,9 +94,13 @@ func NewHandler(opts Options) (http.Handler, error) {
 	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))
 	root.Handle("GET /static/", staticCacheMiddleware(fileServer))
 
-	// SSO entry, callback and exit routes remain reachable without a session;
-	// the callback is where the login proxy returns the one-time ?code=.
+	// Sign-in, sign-up, SSO callback and sign-out routes remain reachable
+	// without a session; the callback is where the login proxy returns the
+	// one-time ?code=. The POST forms are covered by the CSRF check below.
 	root.HandleFunc("GET /login", opts.Handler.Login)
+	root.HandleFunc("POST /login", opts.Handler.LoginPost)
+	root.HandleFunc("GET /signup", opts.Handler.SignupGet)
+	root.HandleFunc("POST /signup", opts.Handler.SignupPost)
 	root.HandleFunc("GET "+service.CallbackPath, opts.Handler.AuthCallback)
 	root.HandleFunc("GET /logout", opts.Handler.Logout)
 	root.HandleFunc("POST /logout", opts.Handler.Logout)
@@ -115,10 +134,10 @@ func NewHandler(opts Options) (http.Handler, error) {
 // to /login; other requests get 401 so scripts never receive a login page in
 // place of the data they asked for. Static assets and probes are registered
 // outside this middleware.
-func authMiddleware(auth handler.AuthState, next http.Handler) http.Handler {
+func authMiddleware(gate AuthGate, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if auth.IsAuthenticated(r) {
-			next.ServeHTTP(w, r)
+		if signedIn, ok := gate.Authenticate(r); ok {
+			next.ServeHTTP(w, signedIn)
 			return
 		}
 

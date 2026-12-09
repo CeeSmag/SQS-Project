@@ -2,11 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"testing"
 	"time"
+
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
 )
 
 func TestRun_GracefulShutdownAndProbes(t *testing.T) {
@@ -58,5 +63,52 @@ func TestRun_GracefulShutdownAndProbes(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("timed out waiting for graceful shutdown")
+	}
+}
+
+func TestNewSignIn(t *testing.T) {
+	t.Parallel()
+
+	sso := map[string]string{"VK_AUTH_URL": "https://sso.example", "VK_AUTH_PATH": "proj/web"}
+
+	tests := []struct {
+		name         string
+		env          map[string]string
+		wantGate     bool
+		wantSSO      bool
+		wantAccounts bool
+	}{
+		{name: "default is built-in accounts", env: map[string]string{}, wantGate: true, wantAccounts: true},
+		{name: "off leaves the site open", env: map[string]string{"AUTH_MODE": "off"}, wantGate: false},
+		{name: "sso when the proxy is configured", env: sso, wantGate: true, wantSSO: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cfg, err := config.LoadFromEnv(func(k string) string { return tt.env[k] }, nil)
+			if err != nil {
+				t.Fatalf("LoadFromEnv() error = %v", err)
+			}
+			got, err := newSignIn(t.Context(), cfg, memory.New(), slog.New(slog.NewTextHandler(io.Discard, nil)))
+			if err != nil {
+				t.Fatalf("newSignIn() error = %v", err)
+			}
+			if (got.gate != nil) != tt.wantGate || (got.sso != nil) != tt.wantSSO || (got.accounts != nil) != tt.wantAccounts {
+				t.Errorf("newSignIn() = gate:%v sso:%v accounts:%v, want %v %v %v",
+					got.gate != nil, got.sso != nil, got.accounts != nil, tt.wantGate, tt.wantSSO, tt.wantAccounts)
+			}
+		})
+	}
+}
+
+func TestRun_RejectsUnknownAuthMode(t *testing.T) {
+	t.Parallel()
+
+	env := map[string]string{"AUTH_MODE": "open"}
+	err := run(t.Context(), func(k string) string { return env[k] }, nil, io.Discard, nil)
+	if !errors.Is(err, config.ErrInvalidAuthMode) {
+		t.Errorf("run() error = %v, want ErrInvalidAuthMode", err)
 	}
 }

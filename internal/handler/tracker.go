@@ -440,19 +440,20 @@ func (h *Handler) loadProjectView(
 	}, true
 }
 
-// trackerActor returns who is acting. With VibeHub login off everyone is the
-// local user; with it on, the auth middleware has already required a valid
+// trackerActor returns who is acting. With sign-in off everyone is the local
+// user; with it on, the auth middleware has already required a valid
 // session, so a missing user here answers 401 defensively.
 func (h *Handler) trackerActor(w http.ResponseWriter, r *http.Request) (tracker.Actor, bool) {
 	if h.tracker == nil {
 		http.NotFound(w, r)
 		return tracker.Actor{}, false
 	}
-	if h.auth == nil || !h.auth.IsEnabled() {
+	signIn := h.signIn()
+	if signIn == nil {
 		return tracker.Actor{UserKey: tracker.LocalUserKey}, true
 	}
 
-	userKey, ok := h.auth.UserKey(r)
+	userKey, ok := signIn.UserKey(r)
 	if !ok {
 		http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 		return tracker.Actor{}, false

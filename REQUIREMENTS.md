@@ -90,12 +90,12 @@ The CENG413 term project (`TermProject.pdf`) is a tracker for requirements, spri
 ### 3.2 Tracker: optional features
 | ID | Feature | State | Acceptance Criteria |
 |---|---|---|---|
-| **OPT-01** | **Roles and permissions** | Implemented | Login through VibeHub SSO and one role per project member (see the matrix below). A QA analyst cannot archive (delete) a requirement: the page and the API answer `403`. |
+| **OPT-01** | **Roles and permissions** | Implemented | Sign-in with the app's own accounts (email and password, `SH-05`) and one role per project member (see the matrix below). A QA analyst cannot archive (delete) a requirement: the page and the API answer `403`. |
 | **OPT-02** | **Evidence attachments** | Not implemented | — |
 | **OPT-03** | **AI features** | Not implemented | — |
 
-- **Users:** Tracker users are the VibeHub login identities. `/auth/callback` records `user_key`, email and name; a failure to record does not block sign-in. The tracker stores no passwords. With SSO disabled, every visitor acts as the single local user `local`.
-- **Members:** The manager adds a user who has signed in at least once, by email (case-insensitive) or `user_key`, with a role; changes a member's role; or removes a member. The last manager can be neither removed nor demoted.
+- **Users:** Anyone can create an account at `/signup` with a name, email and password; a new account sees no project until a manager adds it, or until it creates its own. Each account gets a random `user_key` (`acct-…`). With VibeHub SSO instead, `/auth/callback` records the SSO `user_key`, email and name. With `AUTH_MODE=off` (local development only), every visitor acts as the single local user `local`.
+- **Members:** The manager adds a user who has an account (or has signed in through SSO once), by email (case-insensitive) or `user_key`, with a role; changes a member's role; or removes a member. The last manager can be neither removed nor demoted.
 - **Roles:** Each project member has exactly one role: project manager (`pm`), analyst (`analyst`) or QA (`qa`). Every member may read everything in the project. Changes are allowed by role:
 
   | Change | pm | analyst | qa |
@@ -108,7 +108,7 @@ The CENG413 term project (`TermProject.pdf`) is a tracker for requirements, spri
   | Start test runs and record step results (FR-18, FR-19) | ✓ | | ✓ |
 
 ### 3.3 Tracker: rules for every feature
-- **Access:** Pages list and show only projects the user belongs to. A non-member or an unknown project id gets `404`; a role that may not perform an action gets `403`; an unauthenticated request with SSO on gets `401`.
+- **Access:** Pages list and show only projects the user belongs to. A non-member or an unknown project id gets `404`; a role that may not perform an action gets `403`; an unauthenticated request with sign-in on gets `401` (page loads go to `/login`).
 - **Validation:** Invalid input re-renders the page with `422`, the user's input, and a localized message next to the field. Successful form posts redirect with `303` (post/redirect/get).
 - **JSON API:** `GET /api/v1/projects/{project}/requirements` returns the filtered list (`{"requirements": [...]}`, never `null`); `DELETE /api/v1/projects/{project}/requirements/{requirement}` archives the requirement (`204`); `GET /api/v1/projects/{project}/sprints/{sprint}/board` returns the board (`{"sprint", "columns": [{"status", "label", "requirements"}], "total"}`, empty columns as `[]`). Errors are JSON `{"error": code, "message": text}` with the same statuses as the pages (`401`, `403`, `404`, `409`, `422`).
 - **Storage:** With `DATABASE_URL` set, data lives in PostgreSQL via `pgx/v5` (`pgxpool`, at most 10 connections). Numbered SQL migrations are embedded in the binary and applied at startup inside a transaction each, under a PostgreSQL advisory lock so concurrent replicas do not race; startup waits up to 60 s for the database. Without it, an in-memory store is used and `/app` says so. `DATABASE_URL` MUST never be logged or rendered.
@@ -139,19 +139,28 @@ The site shell around the tracker, from `sample-prompt.md`.
   - *(Optional integration presence such as `VK_LLM_*`, `VK_MAIL_*`, `VK_AUTH_*` MAY also be shown as configured / not configured.)*
 - **Zero Secret Disclosure:** Display only presence status (`Configured` / `Not configured`). NEVER render, partially mask, echo, or log secret values, URLs with credentials, or tokens.
 
-#### `SH-05` — Optional SSO Authentication (`GET /login`, `GET /auth/callback`, `GET /logout`, `POST /logout`)
-- **Enabled:** Active **only** when both `VK_AUTH_URL` and `VK_AUTH_PATH` are set, following the VibeHub login proxy protocol:
+#### `SH-05` — Sign-in (`GET`/`POST /login`, `GET`/`POST /signup`, `GET /auth/callback`, `POST /logout`)
+The university's VibeHub setup has no SSO provider, so the app has its own accounts. `AUTH_MODE` picks the mode: `password` (the default), `sso` (the default when `VK_AUTH_URL` and `VK_AUTH_PATH` are injected), or `off`. Any other value stops startup.
+
+- **Built-in accounts (`AUTH_MODE=password`, default):**
+  - `/signup` takes a name (1–80 characters), an email (a plain address, at most 254 bytes, stored lower-case, one account per email) and a password (8–128 characters), then signs the browser in and opens `/tracker`. Invalid input re-renders the form with `400` and a localized message; a registered email answers `409`.
+  - `/login` takes email and password and returns to the allowlisted `next` page. A wrong password and an unknown email give the same `401` message and take the same time. After 5 failures for one email within 15 minutes, that email is refused with `429` until the window ends (counted in process memory; the service runs one replica).
+  - Passwords are stored only as salted PBKDF2-HMAC-SHA256 hashes (600,000 iterations, standard library `crypto/pbkdf2`) and compared in constant time.
+  - A session is a random 256-bit token in an HttpOnly, SameSite=Lax cookie (`tracker_session`, Secure over HTTPS, 12-hour lifetime). The database stores only its SHA-256, so sessions survive restarts and redeploys and need no signing secret. `POST /logout` deletes the session; `GET /logout` signs nobody out, so other sites cannot end a session.
+  - The sign-in and sign-up posts pass the same cross-site check as every other form.
+- **VibeHub SSO (`AUTH_MODE=sso`), following the VibeHub login proxy protocol:**
   - `/login` redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/login?return_to=<VK_APP_URL>/auth/callback?next=<page route>`; `next` is reduced to an allowlisted page route (`/`, `/chat`, `/mail`, `/app`, `/tracker`; anything else becomes `/`), so the post-login redirect can never leave the site.
   - `/auth/callback` exchanges the one-time `?code=` at `…/token` and creates an HMAC-signed, HttpOnly, SameSite=Lax session cookie keyed on `user_key` (12-hour lifetime), then redirects to `next` without the code. A rejected code (400/410) restarts login; proxy failures answer 502.
   - Request headers such as `X-Forwarded-User` MUST NOT be trusted; only a valid signed session counts.
   - Unauthenticated page loads redirect to `/login`; other requests get `401`. Probes, `/static/` and the login routes stay open.
   - `/logout` clears the session and redirects to `{VK_AUTH_URL}/auth/{VK_AUTH_PATH}/logout?return_to=<VK_APP_URL>/`.
   - `SESSION_SECRET` (≥ 32 bytes) signs sessions so replicas share them; when unset, a random per-process key is used and a warning is logged.
-- **Disabled (First Deploy):** When either `VK_AUTH_URL` or `VK_AUTH_PATH` is unset, skip auth middleware entirely so initial deployment works without blocking access.
+- **Off (`AUTH_MODE=off`, local development only):** no auth middleware; `/login` and `/logout` redirect to `/`, and `/signup` answers `404`.
+- **Every mode:** Unauthenticated page loads redirect to `/login?next=…`; other requests get `401`. Probes, `/static/` and the sign-in routes stay open. Request headers are never proof of identity.
 
 #### `SH-06` — Health & Readiness Probes (`GET /healthz`, `GET /readyz`)
 - `/healthz` MUST always return HTTP `200 OK`. `/readyz` MUST return `200 OK` when the service can answer, and `503 Service Unavailable` (`{"status":"unavailable"}`) when the tracker database does not answer a ping within 800 ms. Without `DATABASE_URL`, `/readyz` always returns `200`.
-- Both endpoints MUST be registered on the root mux **before** any authentication middleware so platform liveness and readiness probes always succeed regardless of SSO configuration.
+- Both endpoints MUST be registered on the root mux **before** any authentication middleware so platform liveness and readiness probes always succeed regardless of the sign-in mode.
 
 ---
 
@@ -168,7 +177,7 @@ The site shell around the tracker, from `sample-prompt.md`.
 - **Structured Logging:** Emit structured JSON logs to `stdout` using `log/slog` (`InfoContext` / `ErrorContext`), capturing method, route pattern, status, and duration without logging PII, tokens, or secret values.
 
 ### 4.2 Security Boundaries (STRIDE)
-- **Trust Boundaries:** Untrusted inputs enter via HTTP query parameters (`?lang`), cookies, `POST /chat`, `POST /mail` and `POST /tracker/*` form bodies, tracker path ids, and `/login` redirect targets. Tracker SQL MUST use parameterized queries only. Outbound integration URLs (`VK_LLM_*`, `VK_AUTH_URL`, `VK_MAIL_*`) MUST originate solely from trusted environment variables (prevent SSRF).
+- **Trust Boundaries:** Untrusted inputs enter via HTTP query parameters (`?lang`), cookies, `POST /chat`, `POST /mail`, `POST /login`, `POST /signup` and `POST /tracker/*` form bodies, tracker path ids, and `/login` redirect targets. Tracker SQL MUST use parameterized queries only. Outbound integration URLs (`VK_LLM_*`, `VK_AUTH_URL`, `VK_MAIL_*`) MUST originate solely from trusted environment variables (prevent SSRF).
 - **XSS & Content Security:** Render all HTML via `html/template` auto-escaping. Set security headers including `Content-Security-Policy: default-src 'self'` (also enforcing zero-CDN compliance), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
 - **Input & Resource Limits:** Wrap `POST` request bodies with `http.MaxBytesReader`, bound outbound response reads with `io.LimitReader`, and validate redirect paths as relative local paths only.
 - **Cookies & Crypto:** Set `HttpOnly` and `SameSite=Lax` (plus `Secure` over HTTPS) on auth/session cookies; use `crypto/rand` for any tokens/nonces and `crypto/subtle.ConstantTimeCompare` for secret comparisons.

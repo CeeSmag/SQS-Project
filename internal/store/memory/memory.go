@@ -1,5 +1,5 @@
-// Package memory is an in-process tracker.Store used by tests and by local runs
-// without DATABASE_URL. Data lives only as long as the process, so it must not
+// Package memory is an in-process tracker.Store and account.Store used by
+// tests and by local runs without DATABASE_URL. Data lives only as long as the process, so it must not
 // back a deployed service: there each replica would hold different data.
 package memory
 
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 )
 
@@ -41,6 +42,10 @@ type Store struct {
 	sprintItems  map[tracker.SprintItem]struct{}
 	runs         map[int64]tracker.TestRun
 	runSteps     map[int64][]tracker.RunStep
+	// passwords maps the user key of each password account to its hash.
+	passwords map[string]string
+	// sessions is keyed by string(token hash).
+	sessions map[string]account.Session
 }
 
 // New returns an empty Store.
@@ -60,6 +65,8 @@ func New() *Store {
 		sprintItems:  make(map[tracker.SprintItem]struct{}),
 		runs:         make(map[int64]tracker.TestRun),
 		runSteps:     make(map[int64][]tracker.RunStep),
+		passwords:    make(map[string]string),
+		sessions:     make(map[string]account.Session),
 	}
 }
 

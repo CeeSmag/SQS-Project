@@ -31,6 +31,9 @@ var (
 	// ErrInvalidPort indicates that the configured PORT environment variable is
 	// not a valid TCP port number between 1 and 65535.
 	ErrInvalidPort = errors.New("config: invalid port")
+	// ErrInvalidAuthMode indicates that AUTH_MODE is not off, password or sso,
+	// or is sso while VK_AUTH_URL or VK_AUTH_PATH is missing.
+	ErrInvalidAuthMode = errors.New("config: invalid auth mode")
 	// ErrWeakSessionSecret indicates that SESSION_SECRET is set but shorter than
 	// MinSessionSecretBytes, which would make session cookies forgeable.
 	ErrWeakSessionSecret = errors.New("config: session secret too short")
@@ -97,6 +100,38 @@ func (a Auth) IsEnabled() bool {
 	return a.URL != "" && a.Path != ""
 }
 
+// AuthMode selects how users sign in.
+type AuthMode int
+
+const (
+	// AuthModeUnknown is the zero value; Load never returns it.
+	AuthModeUnknown AuthMode = iota
+	// AuthModeOff disables sign-in: every visitor acts as one local user.
+	// Meant for local development only (AUTH_MODE=off).
+	AuthModeOff
+	// AuthModePassword uses the app's own accounts with email and password.
+	// It is the default because the university's VibeHub setup has no SSO
+	// provider.
+	AuthModePassword
+	// AuthModeSSO uses the VibeHub login proxy. It is chosen when AUTH_MODE
+	// is unset and VK_AUTH_URL and VK_AUTH_PATH are injected.
+	AuthModeSSO
+)
+
+// String returns the AUTH_MODE spelling of m.
+func (m AuthMode) String() string {
+	switch m {
+	case AuthModeOff:
+		return "off"
+	case AuthModePassword:
+		return "password"
+	case AuthModeSSO:
+		return "sso"
+	default:
+		return "unknown"
+	}
+}
+
 // Config stores validated, immutable runtime settings loaded from the process
 // environment.
 type Config struct {
@@ -105,6 +140,7 @@ type Config struct {
 	llm         LLM
 	mail        Mail
 	auth        Auth
+	authMode    AuthMode
 	components  []Component
 }
 
@@ -159,6 +195,10 @@ func LoadFromEnv(
 		AppURL:        strings.TrimRight(strings.TrimSpace(getenv("VK_APP_URL")), "/"),
 		SessionSecret: sessionSecret,
 	}
+	authMode, err := parseAuthMode(getenv("AUTH_MODE"), authCfg.IsEnabled())
+	if err != nil {
+		return nil, err
+	}
 
 	components := []Component{
 		{
@@ -188,8 +228,8 @@ func LoadFromEnv(
 		},
 		{
 			Key:          "auth",
-			EnvPattern:   "VK_AUTH_URL + VK_AUTH_PATH",
-			IsConfigured: authCfg.IsEnabled(),
+			EnvPattern:   "AUTH_MODE / VK_AUTH_URL + VK_AUTH_PATH",
+			IsConfigured: authMode != AuthModeOff,
 		},
 	}
 
@@ -199,6 +239,7 @@ func LoadFromEnv(
 		llm:         llmCfg,
 		mail:        mailCfg,
 		auth:        authCfg,
+		authMode:    authMode,
 		components:  components,
 	}, nil
 }
@@ -229,6 +270,12 @@ func (c *Config) Mail() Mail {
 // Auth returns the parsed optional SSO configuration.
 func (c *Config) Auth() Auth {
 	return c.auth
+}
+
+// AuthMode returns how users sign in, resolved from AUTH_MODE and the
+// presence of VK_AUTH_URL and VK_AUTH_PATH.
+func (c *Config) AuthMode() AuthMode {
+	return c.authMode
 }
 
 // DatabaseURL returns the tracker database connection string injected by the
@@ -306,4 +353,27 @@ func hasEnvPrefix(environ []string, prefix string) bool {
 		}
 	}
 	return false
+}
+
+// parseAuthMode resolves AUTH_MODE. Unset means SSO when the login proxy is
+// configured and password accounts otherwise.
+func parseAuthMode(raw string, isSSOConfigured bool) (AuthMode, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "":
+		if isSSOConfigured {
+			return AuthModeSSO, nil
+		}
+		return AuthModePassword, nil
+	case "off":
+		return AuthModeOff, nil
+	case "password":
+		return AuthModePassword, nil
+	case "sso":
+		if !isSSOConfigured {
+			return AuthModeUnknown, fmt.Errorf("%w: sso needs VK_AUTH_URL and VK_AUTH_PATH", ErrInvalidAuthMode)
+		}
+		return AuthModeSSO, nil
+	default:
+		return AuthModeUnknown, fmt.Errorf("%w: want off, password or sso", ErrInvalidAuthMode)
+	}
 }

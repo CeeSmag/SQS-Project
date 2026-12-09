@@ -1,0 +1,39 @@
+{{define "content"}}
+<section class="page-hero">
+  <div class="container">
+    <h1 class="page-title">{{.T.Account.SignupTitle}}</h1>
+    <p class="page-lead">{{.T.Account.SignupLead}}</p>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container">
+    <div class="panel account-panel">
+      {{if .ErrorMessage}}
+        <div class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.ErrorMessage}}</span></div>
+      {{end}}
+
+      <form class="form-grid" method="POST" action="/signup">
+        <div class="field">
+          <label for="name">{{.T.Account.NameLabel}}</label>
+          <input id="name" name="name" type="text" autocomplete="name" maxlength="80" value="{{.Name}}" required autofocus>
+        </div>
+        <div class="field">
+          <label for="email">{{.T.Account.EmailLabel}}</label>
+          <input id="email" name="email" type="email" autocomplete="email" maxlength="254" value="{{.Email}}" required>
+        </div>
+        <div class="field">
+          <label for="password">{{.T.Account.PasswordLabel}}</label>
+          <input id="password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" aria-describedby="password-hint" required>
+          <span id="password-hint" class="field-hint">{{.T.Account.PasswordHint}}</span>
+        </div>
+        <div>
+          <button class="btn btn-primary" type="submit">{{.T.Account.SignupButton}}</button>
+        </div>
+      </form>
+
+      <p class="account-switch">{{.T.Account.HaveAccount}} <a href="/login">{{.T.Account.LoginLink}}</a></p>
+    </div>
+  </div>
+</section>
+{{end}}

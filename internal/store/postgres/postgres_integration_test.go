@@ -14,6 +14,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
+	"github.com/okan-ceng/faculty-pcb-showcase/internal/account/accounttest"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/postgres"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
 	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker/trackertest"
@@ -29,7 +31,19 @@ import (
 func TestStore_Contract(t *testing.T) {
 	t.Parallel()
 
-	trackertest.StoreContract(t, openIsolatedStore)
+	trackertest.StoreContract(t, func(t *testing.T) tracker.Store {
+		t.Helper()
+		return openIsolatedStore(t)
+	})
+}
+
+func TestStore_AccountContract(t *testing.T) {
+	t.Parallel()
+
+	accounttest.StoreContract(t, func(t *testing.T) account.Store {
+		t.Helper()
+		return openIsolatedStore(t)
+	})
 }
 
 func TestOpen_MigrationsAreIdempotent(t *testing.T) {
@@ -57,7 +71,7 @@ func TestOpen_RejectsInvalidURL(t *testing.T) {
 	}
 }
 
-func openIsolatedStore(t *testing.T) tracker.Store {
+func openIsolatedStore(t *testing.T) *postgres.Store {
 	t.Helper()
 
 	store, err := postgres.Open(t.Context(), isolatedSchemaURL(t), discardLogger())

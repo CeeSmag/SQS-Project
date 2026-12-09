@@ -742,6 +742,28 @@
     text-decoration: none;
   }
 
+  /* Sign-out is a POST form; its button reads like the links around it. */
+  .mobile-list button {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+    color: var(--mist);
+    font: inherit;
+    font-family: var(--font-display);
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .mobile-list button:hover {
+    color: var(--white);
+    text-decoration: underline;
+  }
+
   .mobile-list-quiet {
     margin-top: 8px;
     padding-top: 8px;
@@ -1714,6 +1736,20 @@
 
   .panel-muted {
     background: var(--surface-alt);
+  }
+
+  /* Sign-in and sign-up forms. */
+  .account-panel {
+    max-width: 32rem;
+  }
+
+  .account-switch {
+    margin-top: 20px;
+  }
+
+  /* The header sign-out form takes no box of its own. */
+  .auth-form {
+    display: contents;
   }
 
   .alert {
