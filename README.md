@@ -1,10 +1,10 @@
-# Faculty PCB Showcase — Istanbul Okan University Computer Engineering
+# CEE Tracker
 
 [![CI](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml) [![CodeQL](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml)
 
-Unofficial student showcase Go web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*), built with the Go `1.26` standard library plus [`pgx`](https://github.com/jackc/pgx) for PostgreSQL, for stateless deployment on **VibeHub**. It also hosts the CENG413 term project: a requirements, sprint and test tracker under `/tracker`.
+CENG413 Software Quality term project.
 
-> Unofficial student demo. Not affiliated with Istanbul Okan University.
+CEE Tracker is a requirements, sprint and test tracker: a requirement's status comes from the results of the tests linked to it, and a dashboard shows where every project stands. It is built with the Go `1.26` standard library plus [`pgx`](https://github.com/jackc/pgx) for PostgreSQL, for stateless deployment on **VibeHub**, and also has an AI assistant, a contact form and a system status page.
 
 ## Getting Started
 
@@ -30,8 +30,8 @@ curl -i http://localhost:8080/readyz
 Start the Docker daemon first (`sudo systemctl start docker` on Linux).
 
 ```bash
-docker build -t faculty-pcb-showcase .
-docker run -d --name pcb -p 8080:8080 faculty-pcb-showcase
+docker build -t cee-tracker .
+docker run -d --name cee -p 8080:8080 cee-tracker
 ```
 
 Open <http://localhost:8080/> (if port 8080 is taken, use `-p 18080:8080` and that port instead). Optional features use the same variables as [Configuration](#configuration-environment-variables), passed with `-e`, e.g. `-e CONTACT_EMAIL=...`.
@@ -41,8 +41,8 @@ Checks:
 ```bash
 curl -i http://localhost:8080/healthz
 curl -i http://localhost:8080/readyz
-docker inspect pcb --format '{{.State.Health.Status}}'
-docker exec pcb id
+docker inspect cee --format '{{.State.Health.Status}}'
+docker exec cee id
 ```
 
 Expect `200` from both probes, `healthy` after a few seconds, and `uid=65532(nonroot) gid=65532(nonroot)` (no root user or group).
@@ -50,7 +50,7 @@ Expect `200` from both probes, `healthy` after a few seconds, and `uid=65532(non
 Stop and remove (graceful shutdown on `SIGTERM`):
 
 ```bash
-docker stop pcb && docker rm pcb
+docker stop cee && docker rm cee
 ```
 
 ### Frontend UI Test (Local)
@@ -65,11 +65,12 @@ go run ./cmd/server
 
 Open in a browser:
 
-- Home: <http://localhost:8080/> (English: <http://localhost:8080/?lang=en>)
-- AI Chat: <http://localhost:8080/chat>
+- Sign up: <http://localhost:8080/signup> (without `DATABASE_URL` accounts and data live in memory and are lost on restart)
+- Dashboard: <http://localhost:8080/> (English: <http://localhost:8080/?lang=en>)
+- Projects: <http://localhost:8080/tracker>
+- AI assistant: <http://localhost:8080/chat>
 - Contact: <http://localhost:8080/mail>
-- Control Panel: <http://localhost:8080/app>
-- Tracker: <http://localhost:8080/tracker> (create an account at <http://localhost:8080/signup> first; without `DATABASE_URL` accounts and data live in memory and are lost on restart)
+- System status: <http://localhost:8080/app>
 
 To skip sign-in while developing, start with `AUTH_MODE=off`: every visitor then acts as one local user.
 
@@ -96,13 +97,13 @@ Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://l
 
 The tracker covers the brief's 24 required features (`FR-01` … `FR-24` in [REQUIREMENTS.md](./REQUIREMENTS.md#31-tracker-required-features-fr-01--fr-24)) plus roles and permissions. You are the project manager of every project you create, so one account can walk the whole demo:
 
-1. Open <http://localhost:8080/signup>, create an account, and create a project on the tracker page that opens.
+1. Open <http://localhost:8080/signup> and create an account. The dashboard that opens invites you to create your first project.
 2. On the project page, add an epic (`EP-01`).
 3. Open **Requirements** and write a requirement under `EP-01` with acceptance criteria (`REQ-01`).
-4. Open **Tests**, write a test case linked to `REQ-01` (`TC-01`), and add two steps.
+4. Open **Test cases**, write a test case linked to `REQ-01` (`TC-01`), and add two steps.
 5. Open **Sprints**, create a sprint (`SP-01`), add `REQ-01`, and start the sprint.
 6. Open **Board** in a second window: `REQ-01` waits for tests.
-7. On `TC-01`, start a run, mark step 1 passed and step 2 failed. Within 5 seconds `REQ-01` moves to **Failed** on the board; mark step 2 passed and it moves to **Verified**.
+7. On `TC-01`, start a run, mark step 1 passed and step 2 failed. Within 5 seconds `REQ-01` moves to **Failed** on the board, and the dashboard lists it under **Needs attention** with the failed step; mark step 2 passed and it moves to **Verified**.
 
 To try the roles, create a second account in a private window; the project manager adds it by email as analyst or QA on the project page. Analysts write requirements; QA write and run tests; QA cannot archive a requirement (`403` on the page and on `DELETE /api/v1/projects/{project}/requirements/{requirement}`).
 
@@ -110,7 +111,7 @@ On VibeHub, add a PostgreSQL component and link it to the service: VibeHub injec
 
 ### Preview in the Claude desktop app
 
-`.claude/launch.json` defines a `pcb-showcase` configuration (`go run ./cmd/server` on port `8080`) so the built-in browser pane can start and preview the app.
+`.claude/launch.json` defines a `cee-tracker` configuration (`go run ./cmd/server` on port `8080`) so the built-in browser pane can start and preview the app.
 
 ### Verify Quality Gates
 
@@ -175,11 +176,12 @@ The course allows AI assistants under four rules: explain every line, keep this 
 | 2026-12-08 | Claude Code | Requirement renumbering (`FR-01` … `FR-24`, showcase `SH-nn`), README run steps and this log | Reviewed the feature split per block against the brief | — |
 | 2026-12-09 | Claude Code | Built-in sign-in: accounts, password hashing, database sessions, sign-in and sign-up pages | We asked VibeHub for SSO; the university has no SSO provider, so we chose the app's own accounts, open sign-up, standard-library PBKDF2 instead of a new dependency, and sessions in the database instead of a signing secret | A startup test allowed 2 s, but the new password hash at startup took longer under `-race` on GitHub runners. Caught by CI; the limit is now 15 s (`89ba994`). |
 | 2026-12-12 | Claude Code | Demo rehearsal on the live site, and a fix for the JSON API's sign-in | We ran the brief's demo end to end and asked for a regression test that fails on the old code | When adding built-in sign-in, the AI missed one call site: the JSON API still read only the SSO sign-in, so with accounts it acted as the old local user. The live board stopped updating (404), and a signed-in account could reach the local user's projects through the API. Found in the rehearsal, not by the tests. |
+| 2026-12-12 | Claude Code | Redesign as CEE Tracker: dashboard at `/`, sidebar layout, sign-in intro, university branding removed | We decided the tracker should be the centre of the app, chose the name, the sidebar and the neutral + blue style from a preview, and kept the AI assistant, contact form and system status | New sidebar icons were added to the wrong branch of the icon template and rendered as empty circles; the tests passed because they do not look at icons. Caught in the screenshot review. |
 
 ## Documentation
 
 - [WEB-TOUR.md](./WEB-TOUR.md) — Screenshot tour of every page
-- [REQUIREMENTS.md](./REQUIREMENTS.md) — Tracker features `FR-01` … `FR-24`, showcase routes `SH-nn`, UI, security, and platform requirements
+- [REQUIREMENTS.md](./REQUIREMENTS.md) — Tracker features `FR-01` … `FR-24`, app routes `SH-nn`, UI, security, and platform requirements
 - [AGENTS.md](./AGENTS.md) — Go coding standards and AI engineering rules
 - [PRODUCT.md](./PRODUCT.md) — Product feature summary
 - [docs/architecture.md](./docs/architecture.md) — Layered architecture and security boundaries

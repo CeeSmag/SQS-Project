@@ -40,11 +40,12 @@ internal/
   config/             # Typed env-var loading & presence flags (zero secret leakage)
   i18n/               # TR/EN catalog, query-param + cookie language resolution
   server/             # HTTP router (Go 1.22+ ServeMux), middleware chain (probes BEFORE auth)
-  handler/            # Thin HTTP handlers (landing, chat, mail, app, auth, health, tracker)
+  handler/            # Thin HTTP handlers (dashboard, chat, mail, app, sign-in, health, tracker, JSON API)
+  account/            # Built-in accounts: sign-up, sign-in, sessions, PBKDF2 hashes, lockout (+ accounttest contract)
   tracker/            # Tracker domain, status rules, Service, Store interfaces (+ trackertest contract)
-  store/memory/       # In-memory tracker Store
-  store/postgres/     # pgx tracker Store + embedded SQL migrations
-  service/            # Integration clients & logic behind consumer-defined interfaces (chat, mail, auth)
+  store/memory/       # In-memory tracker and account Store
+  store/postgres/     # pgx tracker and account Store + embedded SQL migrations
+  service/            # Integration clients & logic behind consumer-defined interfaces (chat, mail, SSO, password sign-in)
 web/
   templates/          # Embedded Go html/template files (//go:embed)
   static/             # Self-hosted Red Hat Display/Text fonts, CSS, JS, original SVGs (//go:embed)
@@ -125,7 +126,8 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 ### 4.2 Security by Design (Preventing External Threats)
 - **Zero Secrets:** Never hardcode secrets in Go source, tests, templates, or `Dockerfile`. Never print tokens or `.local.env`.
 - **Zero Secret Leakage on `/app`:** Detect `DATABASE_URL`, `REDIS_URL`, `RUSTFS_*` strictly by non-empty env var presence; never copy secret values into template structs or logs.
-- **Probe Ordering:** Register `GET /healthz` and `GET /readyz` **before** any SSO auth middleware.
+- **Probe Ordering:** Register `GET /healthz` and `GET /readyz` **before** any auth middleware (built-in accounts or SSO).
+- **One Sign-In Path:** Pages and the JSON API MUST resolve the acting user through the same sign-in (`Handler.signIn()`). The shared `local` user may act only when `AUTH_MODE=off`, never for a request from a signed-in account.
 - **XSS & Zero-CDN Defense:** Use `html/template` exclusively; never cast untrusted text (user prompts, form fields, LLM outputs) into `template.HTML`. Enforce `Content-Security-Policy: default-src 'self'` alongside `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, and `Referrer-Policy: strict-origin-when-cross-origin`.
 - **Request & Response Bounds:** Apply `http.MaxBytesReader` on `POST /chat` and `POST /mail`; cap upstream response reads with `io.LimitReader`; set explicit `http.Server` timeouts (`ReadHeaderTimeout`, `ReadTimeout`, `WriteTimeout`, `IdleTimeout`).
 - **Crypto & Redirects:** Use `crypto/rand` (never `math/rand`) for any session/CSRF tokens and `crypto/subtle.ConstantTimeCompare` for secret equality. Validate all `/login`, `/logout`, and `?lang=` redirect targets to allow safe relative local paths only.
@@ -145,14 +147,15 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 - **No Assert Scope Leaks:** If using `testify`, instantiate `assert.New(t)` / `require.New(t)` inside each `t.Run` closure using the subtest's `t` — never capture the parent `t`.
 
 ### 5.2 Mandatory Test Coverage for This Project
-- `/healthz` and `/readyz` return `200` both when SSO is disabled and when `VK_AUTH_URL` + `VK_AUTH_PATH` are enabled.
+- `/healthz` and `/readyz` return `200` in every sign-in mode (`AUTH_MODE` = `password`, `sso` or `off`), without a session.
 - Language switching: defaults to `tr`, switches via `?lang=en`, persists via cookie, falls back to `tr` on invalid input.
-- Landing page (`/`): renders department intro, fake live console, official university logo (header and footer), PCB hero asset, and exact disclaimer `"Unofficial student demo. Not affiliated with Istanbul Okan University."`.
+- Dashboard (`/`): renders requirement totals, active sprints with progress bars, failed requirements with the failing step, recent test runs and project cards for the signed-in user only; a user with no projects is invited to create one; signed-out browsers go to `/login`. No page or embedded asset carries university branding (the product is CEE Tracker).
 - Zero-CDN invariant: rendered HTML and static CSS contain zero external CDN URLs.
 - `/chat`: renders `"AI not configured"` without crashing when `VK_LLM_*` is unset; succeeds and handles upstream errors cleanly against an `httptest.Server` when configured.
 - `/mail`: renders disabled state when `VK_MAIL_*` or `CONTACT_EMAIL` is unset; validates inputs and invokes a fake `MailSender` when configured; the mail gateway client is tested against an `httptest.Server`.
 - `/app`: reports presence accurately for `DATABASE_URL`, `REDIS_URL`, `RUSTFS_*`, and **asserts that injected dummy secret strings never appear in the response body**.
-- `/login`, `/auth/callback` & `/logout`: skipped when `VK_AUTH_*` unset; when set, follow the VibeHub login proxy protocol, are safe against open redirects, and reject forged session cookies and identity headers.
+- Sign-in (`AUTH_MODE=password`, the default, because the university's VibeHub has no SSO provider): `/signup`, `/login` and `POST /logout` work; wrong and unknown credentials get the same answer; 5 failures lock an email for 15 minutes; redirects after sign-in are safe against open redirects; forged session cookies and identity headers are rejected; cross-site posts get `403`; the JSON API acts as the signed-in account and never as the `local` user.
+- SSO (`AUTH_MODE=sso`): `/login`, `/auth/callback` and `/logout` follow the VibeHub login proxy protocol, are safe against open redirects, and reject forged session cookies and identity headers. With `AUTH_MODE=off`, no sign-in is required.
 - Graceful shutdown: server handles cancellation/SIGTERM cleanly within the 20-second budget without goroutine leaks.
 
 ### 5.3 Linting Rules (`.golangci.yml`)

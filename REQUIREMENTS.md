@@ -1,37 +1,33 @@
 # Software Requirements Specification (SRS)
-## Istanbul Okan University Computer Engineering Department — "Faculty PCB Showcase"
+## CEE Tracker
 
 **Technology Stack:** Go `1.26` web application (standard library first)  
 **Target Platform:** VibeHub  
-**Source Specifications:** `teacher-docs/okan-uni-ceng413-main/Term Project/TermProject.pdf` (tracker, `FR-nn`) and `sample-prompt.md` (site shell, `SH-nn`)
+**Source Specifications:** the CENG413 term project brief `TermProject.pdf` in `teacher-docs/` (tracker, `FR-nn`) and `sample-prompt.md` (site shell, `SH-nn`)
 
 ---
 
 ## 1. Project Overview
 
-Build an unofficial student showcase web application for the **Istanbul Okan University Computer Engineering Department** (*İstanbul Okan Üniversitesi Bilgisayar Mühendisliği*) in Go, packaged as a stateless container for **VibeHub**. Inside it runs the CENG413 term project: a tracker for requirements, sprints and tests, where project managers, analysts and QA share one live picture of what is verified.
-
-### Mandatory Footer Disclaimer
-Every rendered HTML page MUST include the footer note:
-> `"Unofficial student demo. Not affiliated with Istanbul Okan University."`
+CEE Tracker is a tracker for requirements, sprints and tests, built in Go and packaged as a stateless container for **VibeHub**. Project managers, analysts and QA share one live picture of what is verified: a requirement's status comes from the results of the tests linked to it. The dashboard at `/` is the centre of the app; an AI assistant, a contact form and a system status page sit beside the tracker.
 
 ---
 
-## 2. Look, Feel & Frontend Requirements ("Faculty PCB Showcase")
+## 2. Look, Feel & Frontend Requirements
 
 | ID | Requirement | Acceptance Criteria |
 |---|---|---|
 | **UI-01** | **Bilingual Support (TR Default, EN Optional)** | Site renders in **Turkish (`tr`)** by default. Users can switch between `tr` and **English (`en`)** via a query parameter (`?lang=en` / `?lang=tr`) or cookie. Query parameter selection persists in a cookie for subsequent requests; invalid values fall back to `tr`. |
-| **UI-02** | **Flat Navy Palette** | Visual design is anchored on navy `#144B8E` with steel `#7D9BC0`, mist `#D4DFEB`, and white `#FFFFFF` (light) and ink `#060C18`, panel `#111F36`, and void `#04070D` (dark). Neutral and status shades (muted green, amber, red) are derived from those anchors. Colors are flat and opaque: no smooth gradients, glows, soft shadows, blur, translucency, or `color-mix`. All text meets WCAG AA contrast (4.5:1). Every CSS color literal lives in the theme tokens (enforced by `web/embed_test.go`). The official university logo MAY be used if sourced cleanly and self-hosted; otherwise use original assets. |
-| **UI-03** | **Navy Header & Responsive Breakpoint** | Header uses a navy background. Secondary navigation links MUST be hidden at viewport width `<= 1200px` (`@media (max-width: 1200px)`) so the header does not clip. |
-| **UI-04** | **Official University Logo** | The self-hosted official university emblem (the same vector artwork used on okan.edu.tr, language-specific `okan-logo-tr.svg` / `okan-logo-en.svg`, class `okan-logo`) is the only logo on the site: in the header (`brand-logo`, 52px desktop / 44px phones) beside the university name, in the footer (`footer-logo`), and in the contact page aside (`aside-logo`). No secondary seal or emblem is shown. |
-| **UI-05** | **Black Faculty Strip** | A full-width black faculty strip sits directly beneath the navy header displaying the faculty/department banner. |
-| **UI-06** | **PCB-Style Hero Visual** | Landing page hero displays an original circuit-board (PCB) style image (original SVG or self-hosted raster image). A flat light and dark variant are served: the dark one when the visitor chose dark, or through `<picture>` and `prefers-color-scheme` when no theme is stored. |
-| **UI-07** | **Fake Live Console Panel** | Landing page displays a simulated live console panel with scrolling status lines. |
+| **UI-02** | **Neutral Palette, One Blue Accent** | Neutral grays with one blue accent (`#2563EB` light, `#3B74E8` dark). Green, amber and red mean verified, waiting and failed, and are used for nothing else. Colors are flat and opaque: no gradients, glows, soft shadows, blur, translucency, or `color-mix`. All text meets WCAG AA contrast (4.5:1). Every CSS color literal lives in the theme tokens (enforced by `web/embed_test.go`). |
+| **UI-03** | **App Shell With Sidebar** | Signed-in pages show a left sidebar: the CEE Tracker mark, Dashboard and Projects, "Your projects" (up to 8 active projects and a link to all), then AI assistant, Contact and System status, and the user's initials, name and a sign-out button. A top bar holds the language and theme switches. Sign-in and sign-up pages show no sidebar. |
+| **UI-04** | **CEE Tracker Mark** | The only logo is the original CEE Tracker mark (`favicon.svg`, a blue tile with a check mark), used as favicon, in the sidebar and in the top bar. No university name, emblem or disclaimer appears anywhere (enforced by `TestAssets_NoUniversityBranding` and the dashboard test). |
+| **UI-05** | **Dashboard** | `/` shows, across the user's active projects: totals of verified, failed and waiting requirements and the test runs of the last 7 days; each active sprint with a three-colour progress bar and a link to its board; "Needs attention" (failed requirements with the run and the first failed step); recent test runs; and a card per project. A user with no projects sees "Create your first project". |
+| **UI-06** | **Sign-in Intro** | The sign-in and sign-up pages put the form beside a short CEE Tracker intro with three points: requirements, tests and sprints; status from test results; the live board and roles. |
+| **UI-07** | **Progress Bars Without Inline Styles** | Sprint progress bars are SVGs whose segment widths are attributes, so the strict CSP (`style-src 'self'`) needs no exception. |
 | **UI-08** | **Self-Hosted Fonts & Zero CDNs** | Self-host **Red Hat Display** and **Red Hat Text** font files from local static assets via `@font-face`. External CDNs are strictly forbidden across all HTML, CSS, and JS assets. |
-| **UI-09** | **Footer Disclaimer** | Every page renders `"Unofficial student demo. Not affiliated with Istanbul Okan University."` in the footer. |
-| **UI-10** | **Responsive Navigation & Theming** | At `<= 880px` primary navigation collapses into an accessible popover menu without JavaScript. Surfaces follow `prefers-color-scheme` (light/dark) while keeping the navy header. A sun/moon switch beside the language switch lets visitors force light or dark via `?theme=light` / `?theme=dark`; the choice persists in a `theme` cookie, invalid values are ignored, and with no stored choice the OS preference applies. The switch works without JavaScript and the server renders `data-theme`, so there is no flash of the wrong theme. Motion (console feed, reveals, floating chips) is disabled under `prefers-reduced-motion: reduce`. |
-| **UI-11** | **Localized Copy Only** | All visible labels (including ARIA labels, button states, and console controls) come from the `i18n` bundle; templates and JavaScript contain no hard-coded Turkish or English copy. Both bundles must be complete and the same shape (enforced by `TestGet_BundlesAreComplete`). |
+| **UI-09** | **Quiet Footer** | Every page ends with one line: the product name and its stack. |
+| **UI-10** | **Responsive Navigation & Theming** | At `<= 880px` the sidebar folds into a menu button that opens the same links in a native `popover`, without JavaScript. Surfaces follow `prefers-color-scheme` (light/dark). A sun/moon switch beside the language switch lets visitors force light or dark via `?theme=light` / `?theme=dark`; the choice persists in a `theme` cookie, invalid values are ignored, and with no stored choice the OS preference applies. The switch works without JavaScript and the server renders `data-theme`, so there is no flash of the wrong theme. Transitions are disabled under `prefers-reduced-motion: reduce`. |
+| **UI-11** | **Localized Copy Only** | All visible labels (including ARIA labels and button states) come from the `i18n` bundle; templates and JavaScript contain no hard-coded Turkish or English copy. Both bundles must be complete and the same shape (enforced by `TestGet_BundlesAreComplete`). |
 | **UI-12** | **Cache-Safe Assets** | CSS, JS, and images are referenced with a content-hash query (`?v=<hash>`) so cached copies are replaced on every deploy that changes them. |
 
 ---
@@ -115,11 +111,11 @@ The CENG413 term project (`TermProject.pdf`) is a tracker for requirements, spri
 - **CSRF:** State-changing requests pass through Go's `http.CrossOriginProtection`, which rejects cross-site form posts with `403`.
 - **Times:** Pages show times in Istanbul time (`Europe/Istanbul`), whatever the server clock's zone; `<time datetime>` attributes and the JSON API stay in UTC. Counts read naturally in each language ("1 test", "2 tests"; Turkish "1 test", "2 test").
 
-### 3.4 Showcase routes (`SH-01` … `SH-06`)
+### 3.4 App routes around the tracker (`SH-01` … `SH-06`)
 The site shell around the tracker, from `sample-prompt.md`.
 
-#### `SH-01` — Landing Page (`GET /`)
-- Renders the Faculty PCB Showcase layout: navy header with the official university emblem, black faculty strip, PCB hero section, fake live console panel with scrolling status lines, a short introduction to the Istanbul Okan University Computer Engineering Department (localized in `tr` / `en`), and the disclaimer footer with the official university logo.
+#### `SH-01` — Dashboard (`GET /`)
+- Signed in: renders the dashboard (UI-05) from `tracker.Service.Dashboard`. Signed out: browsers are redirected to `/login?next=/`; other clients get `401`. Any other unmatched path answers `404`. After sign-up and by default after sign-in, users land here.
 
 #### `SH-02` — AI Chat (`GET /chat`, `POST /chat`)
 - Integrates with the VibeHub AI gateway when `VK_LLM_BASE_URL` / `VK_LLM_API_KEY` are injected. The request goes to `<base>/v1/chat/completions`, and the model MUST come from `VK_AVAILABLE_LLM_MODELS` when that list is set (`LLM_MODEL` is honoured only if allowed).
@@ -131,7 +127,7 @@ The site shell around the tracker, from `sample-prompt.md`.
 - **Configured:** Validates sender name, email address, subject, and message body with bounded lengths, posts `{to, subject, text}` (no `from`; the gateway picks the sender) with a request timeout, and returns clear status feedback without leaking internal errors, the token, or the gateway address.
 - **Unconfigured:** When `VK_MAIL_API_URL`, `VK_MAIL_TOKEN` or `CONTACT_EMAIL` is missing, the page MUST NOT crash; it renders the contact form as disabled.
 
-#### `SH-04` — Linked Components Control Panel (`GET /app`)
+#### `SH-04` — System Status (`GET /app`)
 - Lists linked platform components detected solely by environment variable **presence** (non-empty value):
   - `DATABASE_URL`
   - `REDIS_URL`
