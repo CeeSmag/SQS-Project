@@ -46,6 +46,16 @@ func (s *Service) Projects(ctx context.Context, actor Actor) ([]ProjectSummary, 
 	return projects, nil
 }
 
+// User returns the actor's own user record, for showing their name.
+// ErrNotFound means the actor has no user row yet.
+func (s *Service) User(ctx context.Context, actor Actor) (User, error) {
+	user, err := s.store.FindUser(ctx, actor.UserKey)
+	if err != nil {
+		return User{}, fmt.Errorf("finding user: %w", err)
+	}
+	return user, nil
+}
+
 // CreateProject validates the input and creates a project with the actor as
 // its manager. Any signed-in user may create a project.
 func (s *Service) CreateProject(ctx context.Context, actor Actor, in ProjectInput) (Project, error) {
