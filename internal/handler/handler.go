@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/ceesmag/sqs-project/internal/account"
 	"github.com/ceesmag/sqs-project/internal/config"
@@ -334,12 +335,12 @@ func (h *Handler) fillSidebar(r *http.Request, view *baseView) {
 // name, or "?" when it has none.
 func initials(name string) string {
 	var b strings.Builder
-	for _, word := range strings.Fields(name) {
-		for _, r := range word {
-			b.WriteString(strings.ToUpper(string(r)))
-			break
-		}
-		if b.Len() > 0 && len([]rune(b.String())) == 2 {
+	words := 0
+	for word := range strings.FieldsSeq(name) {
+		r, _ := utf8.DecodeRuneInString(word)
+		b.WriteString(strings.ToUpper(string(r)))
+		words++
+		if words == 2 {
 			break
 		}
 	}

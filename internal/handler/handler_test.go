@@ -204,6 +204,31 @@ func TestHandler_HealthzAndReadyz(t *testing.T) {
 	}
 }
 
+func TestInitials(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		in   string
+		want string
+	}{
+		{name: "two words", in: "Ayşe Yılmaz", want: "AY"},
+		{name: "lowercase and extra spaces", in: "  ali   veli  ", want: "AV"},
+		{name: "more than two words", in: "Mehmet Ali Demir", want: "MA"},
+		{name: "one word", in: "Zeynep", want: "Z"},
+		{name: "turkish first letter", in: "şule çelik", want: "ŞÇ"},
+		{name: "empty", in: "", want: "?"},
+		{name: "only spaces", in: "   ", want: "?"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := handler.Initials(tt.in); got != tt.want {
+				t.Errorf("initials(%q) = %q, want %q", tt.in, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestHandler_Dashboard(t *testing.T) {
 	t.Parallel()
 
