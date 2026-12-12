@@ -92,6 +92,7 @@ type Bundle struct {
 	LangCode          string
 	SkipLink          string
 	MenuLabel         string
+	MenuClose         string
 	LangLabel         string
 	ThemeLabel        string
 	ThemeToDark       string
@@ -174,6 +175,7 @@ func turkishBundle() Bundle {
 		LangCode:          "tr",
 		SkipLink:          "Ana içeriğe geç",
 		MenuLabel:         "Menü",
+		MenuClose:         "Menüyü kapat",
 		LangLabel:         "Dil seçimi",
 		ThemeLabel:        "Tema",
 		ThemeToDark:       "Koyu temaya geç",
@@ -263,6 +265,7 @@ func englishBundle() Bundle {
 		LangCode:          "en",
 		SkipLink:          "Skip to main content",
 		MenuLabel:         "Menu",
+		MenuClose:         "Close menu",
 		LangLabel:         "Language",
 		ThemeLabel:        "Theme",
 		ThemeToDark:       "Switch to dark mode",

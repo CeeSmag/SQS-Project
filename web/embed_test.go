@@ -205,3 +205,22 @@ func TestAssets_CSSHasNoSimulatedColorEffects(t *testing.T) {
 		}
 	}
 }
+
+// TestAssets_MenuBackdropKeepsPageVisible guards a regression: an opaque
+// backdrop behind the phone menu hid the whole page, which looked blank.
+func TestAssets_MenuBackdropKeepsPageVisible(t *testing.T) {
+	t.Parallel()
+
+	css, err := fs.ReadFile(web.Assets, "static/css/main.css")
+	if err != nil {
+		t.Fatalf("reading main.css: %v", err)
+	}
+	_, rest, found := strings.Cut(string(css), ".mobile-menu::backdrop {")
+	if !found {
+		t.Fatal("main.css has no .mobile-menu::backdrop rule")
+	}
+	rule, _, _ := strings.Cut(rest, "}")
+	if !strings.Contains(rule, "background: transparent;") {
+		t.Errorf(".mobile-menu::backdrop must be transparent, got:%s", rule)
+	}
+}

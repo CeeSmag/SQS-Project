@@ -649,9 +649,17 @@
     margin: 0;
     padding: 18px 14px;
     border: 0;
-    border-right: 1px solid var(--line);
+    border-right: 1px solid var(--line-strong);
     background: var(--sidebar-bg);
     color: var(--text);
+  }
+
+  /* An open menu must not linger once the window is wide enough for the
+     sidebar, for example after rotating a tablet or widening the window. */
+  @media (min-width: 881px) {
+    .mobile-menu {
+      display: none;
+    }
   }
 
   .mobile-menu .sidebar-body {
@@ -661,8 +669,16 @@
     min-height: 100%;
   }
 
+  /* The backdrop stays clear so the page remains visible beside the menu;
+     a solid colour here hid the whole page, and translucency is not allowed. */
   .mobile-menu::backdrop {
-    background: var(--line-strong);
+    background: transparent;
+  }
+
+  .menu-close {
+    position: absolute;
+    top: 14px;
+    right: 14px;
   }
 
   .app-footer {

@@ -286,6 +286,17 @@ func TestHandler_Dashboard(t *testing.T) {
 			contains:   []string{`lang="en"`, "Hello, Carol", "Needs attention", "Recent test runs", "Carol"},
 		},
 		{
+			// The phone menu needs a way back to the page that does not depend
+			// on the browser closing it on a tap outside.
+			name:       "the phone menu has a close button",
+			user:       userPM,
+			target:     "/?lang=en",
+			wantStatus: http.StatusOK,
+			contains: []string{
+				`popovertarget="mobile-menu" popovertargetaction="hide" aria-label="Close menu"`,
+			},
+		},
+		{
 			name:        "a user with no projects is invited to create one",
 			user:        userOutside,
 			target:      "/?lang=en",
