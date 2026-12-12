@@ -88,9 +88,11 @@ func (h *Handler) apiProject(w http.ResponseWriter, r *http.Request) (tracker.Ac
 		h.apiFail(w, r, tracker.ErrNotFound)
 		return tracker.Actor{}, 0, false
 	}
+	// The same sign-in as the pages (built-in accounts, else SSO): the local
+	// user acts only when sign-in is off, never for a signed-in account.
 	actor := tracker.Actor{UserKey: tracker.LocalUserKey}
-	if h.auth != nil && h.auth.IsEnabled() {
-		userKey, ok := h.auth.UserKey(r)
+	if signIn := h.signIn(); signIn != nil {
+		userKey, ok := signIn.UserKey(r)
 		if !ok {
 			h.writeJSON(w, r, http.StatusUnauthorized, apiError{
 				Code:    "unauthorized",
