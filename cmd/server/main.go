@@ -1,5 +1,5 @@
-// Command server runs the Faculty PCB Showcase Go web application for the
-// Istanbul Okan University Computer Engineering Department.
+// Command server runs CEE Tracker, a requirements, sprint and test tracker
+// with an AI assistant and a contact form.
 package main
 
 import (

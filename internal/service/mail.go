@@ -21,7 +21,7 @@ const (
 	maxSubjectLength        = 200
 	maxBodyLength           = 4000
 	maxMailResponseBytes    = 16 << 10
-	contactSubjectPrefix    = "[Okan CENG Showcase] "
+	contactSubjectPrefix    = "[CEE Tracker] "
 	contactBodySenderPrefix = "Sender: "
 )
 

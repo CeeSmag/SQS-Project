@@ -162,7 +162,7 @@ type Handler struct {
 // Handler. It returns an error if any template fails to parse.
 func New(deps Deps) (*Handler, error) {
 	pages := []string{
-		"home.html",
+		"dashboard.html",
 		"chat.html",
 		"mail.html",
 		"app.html",
@@ -235,7 +235,20 @@ type baseView struct {
 	T               i18n.Bundle
 	AuthEnabled     bool
 	IsAuthenticated bool
+	// Nav lists the signed-in user's active projects for the sidebar.
+	Nav          []navProject
+	UserName     string
+	UserInitials string
 }
+
+// navProject is one project link in the sidebar.
+type navProject struct {
+	ID   int64
+	Name string
+}
+
+// maxNavProjects caps the sidebar's project list; the Projects page lists all.
+const maxNavProjects = 8
 
 func (h *Handler) resolveBaseView(
 	w http.ResponseWriter,
@@ -257,7 +270,7 @@ func (h *Handler) resolveBaseView(
 	authEnabled := signIn != nil
 	isAuthenticated := signIn == nil || signIn.IsAuthenticated(r)
 
-	return baseView{
+	view := baseView{
 		PageTitle:       pageTitle,
 		AssetVersion:    h.assetVersion,
 		ActivePath:      activePath,
@@ -266,7 +279,71 @@ func (h *Handler) resolveBaseView(
 		T:               i18n.Get(lang),
 		AuthEnabled:     authEnabled,
 		IsAuthenticated: isAuthenticated,
+		Nav:             make([]navProject, 0),
 	}
+	if isAuthenticated {
+		h.fillSidebar(r, &view)
+	}
+	return view
+}
+
+// fillSidebar adds the user's name and active projects to view. The sidebar
+// is secondary: a failed lookup is logged and leaves it empty rather than
+// failing the page.
+func (h *Handler) fillSidebar(r *http.Request, view *baseView) {
+	if h.tracker == nil {
+		return
+	}
+	actor := tracker.Actor{UserKey: tracker.LocalUserKey}
+	if signIn := h.signIn(); signIn != nil {
+		userKey, ok := signIn.UserKey(r)
+		if !ok {
+			return
+		}
+		actor.UserKey = userKey
+	}
+
+	ctx := r.Context()
+	view.UserName = view.T.Tracker.LocalUser
+	if actor.UserKey != tracker.LocalUserKey {
+		user, err := h.tracker.User(ctx, actor)
+		if err != nil {
+			h.logger.WarnContext(ctx, "sidebar user lookup failed", "err", err)
+		}
+		view.UserName = cmp.Or(user.Name, user.Email)
+	}
+	view.UserInitials = initials(view.UserName)
+
+	projects, err := h.tracker.Projects(ctx, actor)
+	if err != nil {
+		h.logger.WarnContext(ctx, "sidebar project lookup failed", "err", err)
+		return
+	}
+	for _, p := range projects {
+		if p.IsArchived() {
+			continue
+		}
+		if len(view.Nav) == maxNavProjects {
+			break
+		}
+		view.Nav = append(view.Nav, navProject{ID: p.ID, Name: p.Name})
+	}
+}
+
+// initials returns up to two capital letters from the first two words of
+// name, or "?" when it has none.
+func initials(name string) string {
+	var b strings.Builder
+	for _, word := range strings.Fields(name) {
+		for _, r := range word {
+			b.WriteString(strings.ToUpper(string(r)))
+			break
+		}
+		if b.Len() > 0 && len([]rune(b.String())) == 2 {
+			break
+		}
+	}
+	return cmp.Or(b.String(), "?")
 }
 
 // signIn returns the active sign-in, or nil when sign-in is off.

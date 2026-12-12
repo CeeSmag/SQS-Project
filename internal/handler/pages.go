@@ -13,10 +13,6 @@ import (
 	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
-type homeView struct {
-	baseView
-}
-
 type chatView struct {
 	baseView
 	ChatConfigured bool
@@ -87,20 +83,6 @@ func (h *Handler) Readyz(w http.ResponseWriter, r *http.Request) {
 	if _, err := w.Write([]byte(`{"status":"ready"}`)); err != nil {
 		h.logger.ErrorContext(r.Context(), "writing readyz response failed", "err", err)
 	}
-}
-
-// Home renders the Faculty PCB Showcase landing page at "/".
-func (h *Handler) Home(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
-		return
-	}
-
-	lang, _ := i18n.Resolve(r)
-	bundle := i18n.Get(lang)
-	base := h.resolveBaseView(w, r, "/", bundle.NavHome)
-
-	h.render(w, r, http.StatusOK, "home.html", homeView{baseView: base})
 }
 
 // ChatGet renders the AI chat page at GET /chat.

@@ -255,7 +255,7 @@ func lookup(names map[string]string, code string) string {
 
 func turkishTracker() TrackerText {
 	return TrackerText{
-		Title:           "Gereksinim, Sprint ve Test Takibi",
+		Title:           "Projeler",
 		Subtitle:        "Projeleri, gereksinimleri, test senaryolarını ve sprintleri tek yerden izleyin.",
 		ProjectsHeading: "Projelerim",
 		NoProjects:      "Henüz bir projeniz yok. İlk projeyi oluşturun; yönetici rolü size atanır.",
@@ -476,7 +476,7 @@ func turkishTracker() TrackerText {
 
 func englishTracker() TrackerText {
 	return TrackerText{
-		Title:           "Requirements, Sprint and Test Tracker",
+		Title:           "Projects",
 		Subtitle:        "Track projects, requirements, test cases and sprints in one place.",
 		ProjectsHeading: "My projects",
 		NoProjects:      "You have no projects yet. Create the first one; you become its manager.",

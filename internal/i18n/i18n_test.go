@@ -135,14 +135,14 @@ func TestGet(t *testing.T) {
 
 	for _, lang := range []i18n.Lang{i18n.LangUnknown, i18n.LangTR, i18n.LangEN} {
 		bundle := i18n.Get(lang)
-		if bundle.FooterDisclaimer != i18n.DisclaimerText {
-			t.Errorf("lang %v FooterDisclaimer = %q, want %q", lang, bundle.FooterDisclaimer, i18n.DisclaimerText)
+		if bundle.SiteTitle != "CEE Tracker" {
+			t.Errorf("lang %v SiteTitle = %q, want %q", lang, bundle.SiteTitle, "CEE Tracker")
 		}
 		if bundle.ChatNotConfigured != "AI not configured" {
 			t.Errorf("lang %v ChatNotConfigured = %q, want %q", lang, bundle.ChatNotConfigured, "AI not configured")
 		}
-		if len(bundle.ConsoleLines) == 0 {
-			t.Errorf("lang %v ConsoleLines is empty", lang)
+		if len(bundle.Dashboard.IntroPoints) == 0 {
+			t.Errorf("lang %v Dashboard.IntroPoints is empty", lang)
 		}
 	}
 }
@@ -154,9 +154,7 @@ func TestGet_BundlesAreComplete(t *testing.T) {
 	t.Parallel()
 
 	// optionalByLang lists fields that may legitimately be empty per language.
-	optionalByLang := map[string]map[string]bool{
-		"en": {"FooterNoteTR": true},
-	}
+	optionalByLang := map[string]map[string]bool{}
 
 	tr := reflect.ValueOf(i18n.Get(i18n.LangTR))
 	en := reflect.ValueOf(i18n.Get(i18n.LangEN))

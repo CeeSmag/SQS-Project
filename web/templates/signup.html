@@ -1,14 +1,9 @@
 {{define "content"}}
-<section class="page-hero">
-  <div class="container">
-    <h1 class="page-title">{{.T.Account.SignupTitle}}</h1>
-    <p class="page-lead">{{.T.Account.SignupLead}}</p>
-  </div>
-</section>
-
-<section class="section section-tight">
-  <div class="container">
-    <div class="panel account-panel">
+<section class="auth-page">
+  <div class="auth-card">
+    <div class="auth-form-side">
+      <h1 class="auth-title">{{.T.Account.SignupTitle}}</h1>
+      <p class="auth-lead">{{.T.Account.SignupLead}}</p>
       {{if .ErrorMessage}}
         <div class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.ErrorMessage}}</span></div>
       {{end}}
@@ -34,6 +29,14 @@
 
       <p class="account-switch">{{.T.Account.HaveAccount}} <a href="/login">{{.T.Account.LoginLink}}</a></p>
     </div>
+    <aside class="auth-intro" aria-labelledby="intro-title">
+      <h2 id="intro-title" class="auth-intro-title">{{.T.Dashboard.IntroTitle}}</h2>
+      <ul class="auth-points" role="list">
+        {{range .T.Dashboard.IntroPoints}}
+        <li>{{template "icon" "check"}}<span><strong>{{.Title}}</strong>{{.Body}}</span></li>
+        {{end}}
+      </ul>
+    </aside>
   </div>
 </section>
 {{end}}

@@ -177,7 +177,7 @@ func TestAuthService_IsAuthenticated(t *testing.T) {
 		},
 		{
 			name:   "forwarded user header is not trusted",
-			header: map[string]string{"X-Forwarded-User": "student@okan.edu.tr", "X-Auth-Request-User": "student"},
+			header: map[string]string{"X-Forwarded-User": "student@example.com", "X-Auth-Request-User": "student"},
 			want:   false,
 		},
 		{name: "tampered payload is rejected", cookie: tampered, want: false},

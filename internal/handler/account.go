@@ -9,9 +9,9 @@ import (
 	"github.com/ceesmag/sqs-project/internal/service"
 )
 
-// afterSignUp is where a new account lands: the tracker, where they can
+// afterSignUp is where a new account lands: the dashboard, where they can
 // create a project or wait to be added to one.
-const afterSignUp = "/tracker"
+const afterSignUp = "/"
 
 type accountView struct {
 	baseView

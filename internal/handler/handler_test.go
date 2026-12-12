@@ -86,7 +86,7 @@ func TestNew_AssetVersionTracksContent(t *testing.T) {
 		h := newTestHandler(t, handler.Deps{Assets: assets})
 		req := httptest.NewRequest(http.MethodGet, "/", nil)
 		rec := httptest.NewRecorder()
-		h.Home(rec, req)
+		h.Dashboard(rec, req)
 
 		_, rest, found := strings.Cut(rec.Body.String(), `href="/static/css/main.css?v=`)
 		if !found {
@@ -204,97 +204,130 @@ func TestHandler_HealthzAndReadyz(t *testing.T) {
 	}
 }
 
-func TestHandler_HomeAndLocalization(t *testing.T) {
+func TestHandler_Dashboard(t *testing.T) {
 	t.Parallel()
 
-	h := newTestHandler(t, handler.Deps{})
+	env := newTrackerEnv(t, headerAuth{})
+	project := env.seedProject()
+	ctx := t.Context()
+	pm := tracker.Actor{UserKey: userPM}
+	qa := tracker.Actor{UserKey: userQA}
 
-	t.Run("default turkish landing page has required elements and zero cdns", func(t *testing.T) {
-		t.Parallel()
-
-		req := httptest.NewRequest(http.MethodGet, "/", nil)
-		rec := httptest.NewRecorder()
-		h.Home(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-		}
-
-		body := rec.Body.String()
-		required := []string{
-			`lang="tr"`,
-			"İSTANBUL OKAN ÜNİVERSİTESİ",
-			"Bilgisayar Mühendisliği Bölümü",
-			i18n.DisclaimerText,
-			"/static/img/pcb-hero.svg",
-			`id="live-console-output"`,
-			`class="okan-logo brand-logo" src="/static/img/okan-logo-tr.svg?v=`,
-			`class="okan-logo footer-logo" src="/static/img/okan-logo-tr.svg?v=`,
-			`/static/img/pcb-hero-dark.svg?v=`,
-			`class="faculty-strip"`,
-			`/static/css/main.css?v=`,
-			`/static/js/console.js?v=`,
-			`href="/?lang=en"`,
-		}
-		for _, fragment := range required {
-			if !strings.Contains(body, fragment) {
-				t.Errorf("home HTML missing %q", fragment)
-			}
-		}
-
-		header, _, _ := strings.Cut(body, "</header>")
-		if strings.Count(header, "<img") != 1 {
-			t.Errorf("header must show only the official logo, got %d images", strings.Count(header, "<img"))
-		}
-		if strings.Contains(body, "seal.svg") {
-			t.Error("home HTML must not reference the retired seal.svg")
-		}
-
-		forbiddenCDNs := []string{
-			"fonts.googleapis.com",
-			"fonts.gstatic.com",
-			"cdn.jsdelivr.net",
-			"unpkg.com",
-			"cdnjs.cloudflare.com",
-		}
-		for _, cdn := range forbiddenCDNs {
-			if strings.Contains(body, cdn) {
-				t.Errorf("home HTML must not reference external CDN %q", cdn)
-			}
-		}
+	epic, err := env.svc.CreateEpic(ctx, pm, project.ID, tracker.EpicInput{Title: "Accounts", Priority: tracker.PriorityHigh})
+	env.must(err)
+	req, err := env.svc.CreateRequirement(ctx, pm, project.ID, tracker.RequirementInput{
+		EpicID: epic.ID, Title: "Sign in with email", Priority: tracker.PriorityHigh,
 	})
+	env.must(err)
+	tc, err := env.svc.CreateTestCase(ctx, qa, project.ID, tracker.TestCaseInput{Title: "Sign in", RequirementIDs: []int64{req.ID}})
+	env.must(err)
+	env.must(env.svc.AddStep(ctx, qa, project.ID, tc.ID, tracker.StepInput{Action: "Open the sign-in page"}))
+	env.must(env.svc.AddStep(ctx, qa, project.ID, tc.ID, tracker.StepInput{Action: "Submit a wrong password"}))
+	sprint, err := env.svc.CreateSprint(ctx, pm, project.ID, tracker.SprintInput{Name: "Sprint 1"})
+	env.must(err)
+	env.must(env.svc.AddToSprint(ctx, pm, project.ID, sprint.ID, req.ID))
+	env.must(env.svc.SetSprintState(ctx, pm, project.ID, sprint.ID, tracker.SprintActive))
+	run, err := env.svc.StartRun(ctx, qa, project.ID, tc.ID)
+	env.must(err)
+	env.must(env.svc.RecordStepResult(ctx, qa, project.ID, run.ID, 1, tracker.StepResult{Outcome: tracker.StepPassed}))
+	env.must(env.svc.RecordStepResult(ctx, qa, project.ID, run.ID, 2, tracker.StepResult{Outcome: tracker.StepFailed}))
 
-	t.Run("query param switches to english and sets cookie", func(t *testing.T) {
+	tests := []struct {
+		name        string
+		user        string
+		target      string
+		wantStatus  int
+		contains    []string
+		notContains []string
+	}{
+		{
+			name:       "turkish by default with totals, sprint, failure and run",
+			user:       userPM,
+			target:     "/",
+			wantStatus: http.StatusOK,
+			contains: []string{
+				`lang="tr"`, "Merhaba, Ada", "Aktif sprintler", "Sprint 1", "REQ-01", "Sign in with email",
+				"TC-01 #1", "başarısız adım 2", "Submit a wrong password", `class="progress-failed"`,
+				`aria-current="page"`, `href="/tracker/projects/1"`, `action="/logout"`,
+				`/static/css/main.css?v=`, `href="/?lang=en"`,
+			},
+			notContains: []string{"live-console", "console.js"},
+		},
+		{
+			name:       "english via query",
+			user:       userQA,
+			target:     "/?lang=en",
+			wantStatus: http.StatusOK,
+			contains:   []string{`lang="en"`, "Hello, Carol", "Needs attention", "Recent test runs", "Carol"},
+		},
+		{
+			name:        "a user with no projects is invited to create one",
+			user:        userOutside,
+			target:      "/?lang=en",
+			wantStatus:  http.StatusOK,
+			contains:    []string{"Create your first project", `href="/tracker#new-project-title"`},
+			notContains: []string{"Sign in with email", "&lt;b&gt;Tracker&lt;/b&gt;"},
+		},
+		{
+			name:       "unknown path is 404",
+			user:       userPM,
+			target:     "/missing",
+			wantStatus: http.StatusNotFound,
+		},
+		{
+			name:       "no session is 401",
+			target:     "/",
+			wantStatus: http.StatusUnauthorized,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := env.get(tt.user, tt.target)
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d; body: %.300s", rec.Code, tt.wantStatus, rec.Body.String())
+			}
+			body := rec.Body.String()
+			for _, fragment := range tt.contains {
+				if !strings.Contains(body, fragment) {
+					t.Errorf("dashboard HTML missing %q", fragment)
+				}
+			}
+			for _, fragment := range tt.notContains {
+				if strings.Contains(body, fragment) {
+					t.Errorf("dashboard HTML must not contain %q", fragment)
+				}
+			}
+			if strings.Contains(strings.ToLower(body), "okan") {
+				t.Error("dashboard HTML mentions Okan")
+			}
+			for _, cdn := range []string{"fonts.googleapis.com", "fonts.gstatic.com", "cdn.jsdelivr.net", "unpkg.com", "cdnjs.cloudflare.com"} {
+				if strings.Contains(body, cdn) {
+					t.Errorf("dashboard HTML must not reference external CDN %q", cdn)
+				}
+			}
+		})
+	}
+
+	t.Run("language query sets the cookie", func(t *testing.T) {
 		t.Parallel()
 
-		req := httptest.NewRequest(http.MethodGet, "/?lang=en", nil)
-		rec := httptest.NewRecorder()
-		h.Home(rec, req)
-
-		if rec.Code != http.StatusOK {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
-		}
-		body := rec.Body.String()
-		if !strings.Contains(body, `lang="en"`) || !strings.Contains(body, "Computer Engineering Department") {
-			t.Errorf("expected English content, got snippet: %.240s", body)
-		}
-		cookies := rec.Result().Cookies()
+		cookies := env.get(userPM, "/?lang=en").Result().Cookies()
 		if len(cookies) == 0 || cookies[0].Name != i18n.CookieName || cookies[0].Value != "en" {
 			t.Errorf("expected lang=en cookie, got %+v", cookies)
 		}
 	})
+}
 
-	t.Run("non-root path returns 404", func(t *testing.T) {
-		t.Parallel()
+func TestHandler_DashboardNotConfigured(t *testing.T) {
+	t.Parallel()
 
-		req := httptest.NewRequest(http.MethodGet, "/missing", nil)
-		rec := httptest.NewRecorder()
-		h.Home(rec, req)
-
-		if rec.Code != http.StatusNotFound {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
-		}
-	})
+	h := newTestHandler(t, handler.Deps{})
+	rec := get(t, h.Dashboard, "/?lang=en")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "The tracker isn&#39;t configured.") {
+		t.Fatalf("got %d, want 200 with the not-configured note; body: %.300s", rec.Code, rec.Body.String())
+	}
 }
 
 // TestHandler_ThemeSwitching covers the light/dark switch: no stored choice
@@ -319,8 +352,7 @@ func TestHandler_ThemeSwitching(t *testing.T) {
 				`<meta name="color-scheme" content="light dark">`,
 				`href="/?theme=dark"`,
 				`href="/?theme=light"`,
-				`class="theme-switch"`,
-				`media="(prefers-color-scheme: dark)"`,
+				`class="icon-btn theme-toggle theme-to-dark"`,
 			},
 			notContains: []string{"data-theme="},
 		},
@@ -331,16 +363,13 @@ func TestHandler_ThemeSwitching(t *testing.T) {
 			contains: []string{
 				`data-theme="dark"`,
 				`<meta name="color-scheme" content="dark">`,
-				`<source srcset="/static/img/pcb-hero-dark.svg?v=`,
 			},
-			notContains: []string{`media="(prefers-color-scheme: dark)"`},
 		},
 		{
-			name:        "query selects light and drops the dark hero source",
-			target:      "/?theme=light",
-			wantCookie:  "light",
-			contains:    []string{`data-theme="light"`, `<meta name="color-scheme" content="light">`},
-			notContains: []string{"pcb-hero-dark.svg"},
+			name:       "query selects light and sets cookie",
+			target:     "/?theme=light",
+			wantCookie: "light",
+			contains:   []string{`data-theme="light"`, `<meta name="color-scheme" content="light">`},
 		},
 		{
 			name:      "cookie persists dark",
@@ -364,7 +393,7 @@ func TestHandler_ThemeSwitching(t *testing.T) {
 				req.AddCookie(&http.Cookie{Name: theme.CookieName, Value: tt.cookieVal})
 			}
 			rec := httptest.NewRecorder()
-			h.Home(rec, req)
+			h.Dashboard(rec, req)
 
 			if rec.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -543,9 +572,6 @@ func TestHandler_Mail(t *testing.T) {
 		body := rec.Body.String()
 		if !strings.Contains(body, "disabled") {
 			t.Errorf("expected disabled notice in /mail response")
-		}
-		if !strings.Contains(body, `class="okan-logo aside-logo" src="/static/img/okan-logo-en.svg?v=`) {
-			t.Errorf("expected the official english logo in the /mail aside")
 		}
 		if strings.Contains(body, "seal.svg") {
 			t.Errorf("/mail must not reference the retired seal.svg")

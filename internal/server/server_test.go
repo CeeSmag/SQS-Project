@@ -148,7 +148,7 @@ func TestServer_ProbesBypassAuthMiddleware(t *testing.T) {
 			name:         "forwarded user header is not trusted",
 			path:         "/app",
 			accept:       "text/html",
-			header:       map[string]string{"X-Forwarded-User": "student@okan.edu.tr"},
+			header:       map[string]string{"X-Forwarded-User": "student@example.com"},
 			wantStatus:   http.StatusFound,
 			wantLocation: "/login?next=%2Fapp",
 		},
@@ -355,14 +355,14 @@ func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {
 		}
 	})
 
-	t.Run("self-hosted assets serve cleanly and css hides secondary nav at 1200px", func(t *testing.T) {
+	t.Run("self-hosted assets serve cleanly and css folds the sidebar at 880px", func(t *testing.T) {
 		t.Parallel()
 
 		assets := []string{
 			"/static/css/main.css",
-			"/static/js/console.js",
-			"/static/img/okan-logo-tr.svg",
-			"/static/img/pcb-hero.svg",
+			"/static/js/board.js",
+			"/static/js/forms.js",
+			"/static/img/favicon.svg",
 			"/static/fonts/red-hat-display-latin-wght-normal.woff2",
 			"/static/fonts/red-hat-text-latin-wght-normal.woff2",
 		}
@@ -376,8 +376,8 @@ func TestServer_SecurityHeadersAndSelfHostedAssets(t *testing.T) {
 			}
 			if path == "/static/css/main.css" {
 				css := rec.Body.String()
-				if !strings.Contains(css, "@media (max-width: 1200px)") {
-					t.Errorf("main.css missing 1200px responsive breakpoint")
+				if !strings.Contains(css, "@media (max-width: 880px)") {
+					t.Errorf("main.css missing the 880px breakpoint that folds the sidebar")
 				}
 				if strings.Contains(css, "fonts.googleapis.com") || strings.Contains(css, "cdn.") {
 					t.Errorf("main.css must not reference external CDNs")

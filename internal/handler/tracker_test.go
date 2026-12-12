@@ -58,6 +58,7 @@ func newTrackerEnv(t *testing.T, auth handler.AuthProvider) *trackerEnv {
 	h := newTestHandler(t, handler.Deps{Tracker: svc, Auth: auth})
 	mux := http.NewServeMux()
 	h.RegisterTrackerRoutes(mux)
+	mux.HandleFunc("GET /", h.Dashboard)
 	return &trackerEnv{t: t, svc: svc, mux: mux}
 }
 
@@ -138,7 +139,7 @@ func TestHandler_TrackerHome(t *testing.T) {
 		env := newTrackerEnv(t, nil)
 
 		rec := env.get("", "/tracker?lang=en")
-		assertResponse(t, rec, http.StatusOK, "", "You have no projects yet", `action="/tracker/projects"`, `aria-current="page">Tracker`)
+		assertResponse(t, rec, http.StatusOK, "", "You have no projects yet", `action="/tracker/projects"`, `aria-current="page">`, `<span class="side-text">Projects</span>`)
 	})
 
 	t.Run("lists the user's projects with role", func(t *testing.T) {

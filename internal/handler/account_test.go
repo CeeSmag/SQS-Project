@@ -244,8 +244,8 @@ func TestHandler_SignupGet(t *testing.T) {
 	}
 
 	rec = get(t, h.SignupGet, "/signup", cookie)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/tracker" {
-		t.Errorf("GET /signup signed in = %d -> %q, want 303 -> /tracker", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/" {
+		t.Errorf("GET /signup signed in = %d -> %q, want 303 -> /", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
@@ -378,12 +378,12 @@ func TestHandler_NavShowsSignInState(t *testing.T) {
 	h := newAccountHandler(t)
 	cookie := accountCookie(t, h, "ada@example.edu")
 
-	out := get(t, h.Home, "/?lang=en").Body.String()
-	if !strings.Contains(out, `href="/login"`) || strings.Contains(out, `action="/logout"`) {
-		t.Error("signed-out nav should link to /login and have no sign-out form")
+	out := get(t, h.Login, "/login?lang=en").Body.String()
+	if strings.Contains(out, `class="sidebar"`) || strings.Contains(out, `action="/logout"`) {
+		t.Error("signed-out pages should have no sidebar and no sign-out form")
 	}
-	in := get(t, h.Home, "/?lang=en", cookie).Body.String()
-	if !strings.Contains(in, `action="/logout"`) || !strings.Contains(in, "Logout") {
-		t.Error("signed-in nav should have a POST sign-out form")
+	in := get(t, h.Dashboard, "/?lang=en", cookie).Body.String()
+	if !strings.Contains(in, `action="/logout"`) || !strings.Contains(in, "Logout") || !strings.Contains(in, "Ada") {
+		t.Error("signed-in pages should show the user's name and a POST sign-out form")
 	}
 }

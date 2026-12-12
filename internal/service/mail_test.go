@@ -180,7 +180,7 @@ func TestMailService_Send(t *testing.T) {
 			if !ok || len(to) != 1 || to[0] != "ceng@example.edu" {
 				t.Errorf("payload to = %v, want [ceng@example.edu]", calls.payload["to"])
 			}
-			if subject, _ := calls.payload["subject"].(string); subject != "[Okan CENG Showcase] Lab visit" {
+			if subject, _ := calls.payload["subject"].(string); subject != "[CEE Tracker] Lab visit" {
 				t.Errorf("payload subject = %q", subject)
 			}
 			text, _ := calls.payload["text"].(string)

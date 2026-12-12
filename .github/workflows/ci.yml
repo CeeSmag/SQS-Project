@@ -164,10 +164,10 @@ jobs:
           persist-credentials: false
 
       - name: Build image
-        run: docker build --pull -t faculty-pcb-showcase:ci .
+        run: docker build --pull -t cee-tracker:ci .
 
       - name: Run container
-        run: docker run -d --name app -p 8080:8080 faculty-pcb-showcase:ci
+        run: docker run -d --name app -p 8080:8080 cee-tracker:ci
 
       - name: Probe /healthz and /readyz
         run: |

@@ -92,8 +92,9 @@ func (c *ChatService) Ask(ctx context.Context, prompt string) (string, error) {
 		Model: c.cfg.Model,
 		Messages: []chatMessage{
 			{
-				Role:    "system",
-				Content: "You are a helpful assistant for the Istanbul Okan University Computer Engineering student showcase.",
+				Role: "system",
+				Content: "You are the assistant in CEE Tracker, a requirements, sprint and test tracker. " +
+					"Help the user write clear requirements, acceptance criteria and test steps, and answer briefly.",
 			},
 			{
 				Role:    "user",

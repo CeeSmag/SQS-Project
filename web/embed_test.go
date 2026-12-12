@@ -102,7 +102,7 @@ func TestAssets_UseFlatColors(t *testing.T) {
 		{
 			name:    "templates hard-code only the brand theme color",
 			pattern: "templates/*.html",
-			allowed: []string{"#144B8E"},
+			allowed: []string{"#2563EB"},
 		},
 		{
 			name:    "scripts hard-code no colors",
@@ -160,6 +160,33 @@ func TestAssets_UseFlatColors(t *testing.T) {
 // TestAssets_CSSHasNoSimulatedColorEffects rejects color functions and soft
 // effects (smooth gradients, glows, blur, translucency) so every surface is a
 // flat, solid color.
+// TestAssets_NoUniversityBranding guards the CEE Tracker rename: no embedded
+// template, stylesheet, script or image names the university the course
+// belongs to.
+func TestAssets_NoUniversityBranding(t *testing.T) {
+	t.Parallel()
+
+	err := fs.WalkDir(web.Assets, ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasSuffix(name, ".woff2") {
+			return err
+		}
+		if strings.Contains(strings.ToLower(name), "okan") {
+			t.Errorf("asset %s is named after the university", name)
+		}
+		data, err := fs.ReadFile(web.Assets, name)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(strings.ToLower(string(data)), "okan") {
+			t.Errorf("asset %s mentions the university", name)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walking assets: %v", err)
+	}
+}
+
 func TestAssets_CSSHasNoSimulatedColorEffects(t *testing.T) {
 	t.Parallel()
 

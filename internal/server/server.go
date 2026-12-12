@@ -107,7 +107,7 @@ func NewHandler(opts Options) (http.Handler, error) {
 
 	// Application pages.
 	appMux := http.NewServeMux()
-	appMux.HandleFunc("GET /", opts.Handler.Home)
+	appMux.HandleFunc("GET /", opts.Handler.Dashboard)
 	appMux.HandleFunc("GET /chat", opts.Handler.ChatGet)
 	appMux.HandleFunc("POST /chat", opts.Handler.ChatPost)
 	appMux.HandleFunc("GET /mail", opts.Handler.MailGet)

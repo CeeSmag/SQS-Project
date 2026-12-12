@@ -1,6 +1,6 @@
 // Package i18n resolves request language preferences (Turkish by default,
 // English optional via query parameter or cookie) and supplies localized UI
-// copy for the Faculty PCB Showcase site.
+// copy for CEE Tracker.
 package i18n
 
 import (
@@ -13,10 +13,6 @@ const (
 	CookieName = "lang"
 	// QueryParam is the URL query parameter used to switch languages.
 	QueryParam = "lang"
-
-	// DisclaimerText is the required unofficial student showcase notice shown
-	// in every page footer.
-	DisclaimerText = "Unofficial student demo. Not affiliated with Istanbul Okan University."
 )
 
 // Lang identifies a supported interface language. Zero is LangUnknown so an
@@ -102,38 +98,18 @@ type Bundle struct {
 	ThemeToLight      string
 	BreadcrumbLabel   string
 	SiteTitle         string
-	UniversityName    string
-	DepartmentName    string
-	FacultyStrip      string
+	SiteDescription   string
 	NavHome           string
 	NavChat           string
 	NavMail           string
 	NavApp            string
 	NavTracker        string
-	NavResearch       string
-	NavLabs           string
-	NavCurriculum     string
+	SideProjects      string
+	SideAllProjects   string
+	SideMore          string
+	FooterLine        string
 	NavLogin          string
 	NavLogout         string
-	HeroKicker        string
-	HeroTitle         string
-	HeroSubtitle      string
-	HeroPrimaryCTA    string
-	HeroSecondaryCTA  string
-	HeroStats         []Stat
-	HeroImageAlt      string
-	ConsoleTitle      string
-	ConsoleBadge      string
-	ConsolePause      string
-	ConsoleResume     string
-	ConsoleLines      []string
-	IntroHeading      string
-	IntroLead         string
-	IntroParagraph    string
-	Pillars           []Pillar
-	FeaturesHeading   string
-	FeaturesLead      string
-	FeatureOpen       string
 	FormSending       string
 	ChatTitle         string
 	ChatSubtitle      string
@@ -179,28 +155,9 @@ type Bundle struct {
 	AppSumMode        string
 	AppSumModeValue   string
 	ComponentLabels   map[string]string
-	FooterTagline     string
-	FooterNavHeading  string
-	FooterStackTitle  string
-	FooterStack       []string
-	FooterDisclaimer  string
-	FooterNoteTR      string
 	Tracker           TrackerText
+	Dashboard         DashboardText
 	Account           AccountText
-}
-
-// Pillar describes one highlight card in the landing page department intro.
-type Pillar struct {
-	Code  string
-	Title string
-	Body  string
-}
-
-// Stat is a short headline figure shown in the landing page hero, such as
-// "0" with the label "external CDN requests".
-type Stat struct {
-	Value string
-	Label string
 }
 
 // Get returns the translation bundle for the requested language, defaulting to
@@ -214,99 +171,50 @@ func Get(lang Lang) Bundle {
 
 func turkishBundle() Bundle {
 	return Bundle{
-		LangCode:         "tr",
-		SkipLink:         "Ana içeriğe geç",
-		MenuLabel:        "Menü",
-		LangLabel:        "Dil seçimi",
-		ThemeLabel:       "Tema",
-		ThemeToDark:      "Koyu temaya geç",
-		ThemeToLight:     "Açık temaya geç",
-		BreadcrumbLabel:  "Sayfa konumu",
-		SiteTitle:        "İstanbul Okan Üniversitesi Bilgisayar Mühendisliği — Öğrenci Vitrin Projesi",
-		UniversityName:   "İSTANBUL OKAN ÜNİVERSİTESİ",
-		DepartmentName:   "Bilgisayar Mühendisliği Bölümü",
-		FacultyStrip:     "MÜHENDİSLİK VE DOĞA BİLİMLERİ FAKÜLTESİ · BİLGİSAYAR MÜHENDİSLİĞİ · FACULTY PCB SHOWCASE",
-		NavHome:          "Ana Sayfa",
-		NavChat:          "AI Sohbet",
-		NavMail:          "İletişim",
-		NavApp:           "Kontrol Paneli",
-		NavTracker:       "Takip",
-		NavResearch:      "Araştırma",
-		NavLabs:          "Laboratuvarlar",
-		NavCurriculum:    "Müfredat",
-		NavLogin:         "Giriş",
-		NavLogout:        "Çıkış",
-		HeroKicker:       "CENG · DONANIMDAN BULUTA MÜHENDİSLİK",
-		HeroTitle:        "Bilgisayar Mühendisliği Öğrenci Vitrin Platformu",
-		HeroSubtitle:     "Gömülü sistemler, yazılım kalitesi, dağıtık mimariler ve yapay zeka odağında modern mühendislik pratiğini sergileyen durumsuz Go web uygulaması.",
-		HeroPrimaryCTA:   "Kontrol Panelini Aç",
-		HeroSecondaryCTA: "AI Sohbeti Dene",
-		HeroStats: []Stat{
-			{Value: "0", Label: "harici CDN isteği"},
-			{Value: "TR · EN", Label: "iki dilli arayüz"},
-			{Value: "20 sn", Label: "zarif kapanış süresi"},
-		},
-		HeroImageAlt:  "Bakır yolları ve merkezde CENG işlemcisi bulunan özgün baskı devre kartı çizimi",
-		ConsoleTitle:  "ceng-pcb-telemetry // canlı durum akışı",
-		ConsoleBadge:  "CANLI SİMÜLASYON",
-		ConsolePause:  "Duraklat",
-		ConsoleResume: "Devam Et",
-		ConsoleLines: []string{
-			"[00:01] SYS  boot okan-ceng/pcb-showcase go1.26 stateless=true",
-			"[00:02] NET  http listener bound on :8080 (read-header-timeout=5s)",
-			"[00:03] SEC  headers active: CSP=self X-Frame-Options=DENY",
-			"[00:04] I18N locale catalog ready default=tr fallback=en",
-			"[00:05] PROBE GET /healthz -> 200 OK · GET /readyz -> 200 OK",
-			"[00:06] PCB  bus-0 clock=120MHz temp=38.4C crc=PASS",
-			"[00:07] LAB  ceng413 quality-gate vet=PASS race-tests=PASS",
-			"[00:08] SYNC standby — sıfır CDN, yerel Red Hat fontları yüklü",
-		},
-		IntroHeading:   "Bölüm Hakkında",
-		IntroLead:      "İstanbul Okan Üniversitesi Bilgisayar Mühendisliği; sağlam teorik temeli uygulamalı sistem tasarımı ve endüstri standartlarıyla birleştirir.",
-		IntroParagraph: "Bu gayriresmi öğrenci vitrin uygulaması; yüksek kaliteli yazılım mühendisliği, temiz katmanlı Go mimarisi, güvenli konteyner paketleme ve bulut-yerli gözlemlenebilirlik ilkelerini örneklemek amacıyla geliştirilmiştir.",
-		Pillars: []Pillar{
-			{
-				Code:  "01 // SİSTEM",
-				Title: "Donanım & Gömülü Sistemler",
-				Body:  "Sayısal tasarım, mikroişlemci mimarileri ve gerçek zamanlı yazılım-donanım entegrasyonu.",
-			},
-			{
-				Code:  "02 // YAZILIM",
-				Title: "Yazılım Kalitesi & DevSecOps",
-				Body:  "Durumsuz servisler, otomatik testler, güvenli kapsayıcılar ve sürekli doğrulama hatları.",
-			},
-			{
-				Code:  "03 // ZEKA",
-				Title: "Yapay Zeka & Veri Mühendisliği",
-				Body:  "Makine öğrenmesi, büyük dil modelleri ve ölçeklenebilir veri işleme mimarileri.",
-			},
-		},
-		FeaturesHeading:   "Platformu Keşfedin",
-		FeaturesLead:      "Her modül ortam değişkenleriyle etkinleşir; yapılandırılmadığında güvenle devre dışı kalır.",
-		FeatureOpen:       "Aç",
+		LangCode:          "tr",
+		SkipLink:          "Ana içeriğe geç",
+		MenuLabel:         "Menü",
+		LangLabel:         "Dil seçimi",
+		ThemeLabel:        "Tema",
+		ThemeToDark:       "Koyu temaya geç",
+		ThemeToLight:      "Açık temaya geç",
+		BreadcrumbLabel:   "Sayfa konumu",
+		SiteTitle:         "CEE Tracker",
+		SiteDescription:   "Gereksinimleri, sprintleri ve testleri tek yerde izleyin; bir gereksinimin durumu test sonuçlarıyla kanıtlanır.",
+		NavHome:           "Pano",
+		NavChat:           "AI asistan",
+		NavMail:           "İletişim",
+		NavApp:            "Sistem durumu",
+		NavTracker:        "Projeler",
+		SideProjects:      "Projeleriniz",
+		SideAllProjects:   "Tüm projeler",
+		SideMore:          "Diğer",
+		FooterLine:        "CEE Tracker · Go ve PostgreSQL",
+		NavLogin:          "Giriş",
+		NavLogout:         "Çıkış",
 		FormSending:       "Gönderiliyor…",
-		ChatTitle:         "Bölüm AI Sohbet Asistanı",
-		ChatSubtitle:      "VK_LLM_* ortam değişkenleri tanımlandığında bölüm ve teknik sorular için yapay zeka yanıtları üretir.",
+		ChatTitle:         "AI asistan",
+		ChatSubtitle:      "Gereksinim, kabul ölçütü ve test adımı yazarken yardım alın. VK_LLM_* tanımlandığında çalışır.",
 		ChatNotConfigured: "AI not configured",
 		ChatPromptLabel:   "Mesajınız",
-		ChatPromptHint:    "Örnek: Bilgisayar mühendisliği yazılım kalitesi ilkeleri nelerdir?",
+		ChatPromptHint:    "Örnek: Giriş sayfası için kabul ölçütleri yaz.",
 		ChatSubmit:        "Gönder",
 		ChatReplyHeading:  "Asistan Yanıtı",
 		ChatValidationErr: "Lütfen boş olmayan bir mesaj girin.",
 		ChatServiceErr:    "AI servisine şu anda ulaşılamıyor. Lütfen daha sonra tekrar deneyin.",
 		ChatEmptyTitle:    "Bir soruyla başlayın",
-		ChatEmptyBody:     "Bölüm, dersler veya yazılım mühendisliği hakkında sorun.",
+		ChatEmptyBody:     "Gereksinimler, testler veya yazılım kalitesi hakkında sorun.",
 		ChatSuggestLabel:  "Ya da önerilen bir soruyu seçin:",
 		ChatSuggestions: []string{
-			"Durumsuz bir Go web servisi nasıl tasarlanır?",
-			"Yazılım kalitesi için hangi testler önemlidir?",
-			"Gömülü sistemler dersinde neler öğrenilir?",
+			"Şifre sıfırlama için bir gereksinim yaz.",
+			"Bu gereksinim için test adımları öner: kullanıcı e-postayla giriş yapar.",
+			"İyi bir kabul ölçütü nasıl olur?",
 		},
 		ChatYouLabel:      "Siz",
 		ChatBotLabel:      "Asistan",
 		ChatShortcutHint:  "Göndermek için Ctrl + Enter",
-		MailTitle:         "İletişim Formu",
-		MailSubtitle:      "VibeHub e-posta servisi bağlandığında mesajınızı bölüm iletişim adresine iletir.",
+		MailTitle:         "İletişim",
+		MailSubtitle:      "Soru veya geri bildiriminizi gönderin. VibeHub e-posta servisi bağlıyken çalışır.",
 		MailDisabled:      "İletişim formu şu anda devre dışı (VK_MAIL_* veya CONTACT_EMAIL yapılandırılmamış).",
 		MailNameLabel:     "Ad Soyad",
 		MailEmailLabel:    "E-posta Adresi",
@@ -319,11 +227,11 @@ func turkishBundle() Bundle {
 		MailEmailHint:     "Biçim: ad@ornek.edu.tr",
 		MailAsideTitle:    "Mesajınıza ne olur?",
 		MailAsidePoints: []string{
-			"Form yalnızca VibeHub e-posta servisi üzerinden bölüm iletişim adresine iletilir.",
+			"Form yalnızca VibeHub e-posta servisi üzerinden proje iletişim adresine iletilir.",
 			"Girdiler sunucu tarafında uzunluk ve biçim için doğrulanır.",
 			"Kişisel verileriniz kayıt dosyalarına yazılmaz.",
 		},
-		AppTitle:          "Bağlı Bileşenler Kontrol Paneli",
+		AppTitle:          "Sistem durumu",
 		AppSubtitle:       "VibeHub ortam değişkeni varlığına göre algılanan platform bileşenleri.",
 		AppSecurityNote:   "Güvenlik kuralı: Bu panel yalnızca ortam değişkenlerinin tanımlı olup olmadığını gösterir; gizli anahtar veya bağlantı değerleri asla görüntülenmez.",
 		AppColComponent:   "Bileşen",
@@ -342,114 +250,60 @@ func turkishBundle() Bundle {
 			"rustfs":   "RustFS Nesne Depolama",
 			"llm":      "AI / LLM Servisi",
 			"mail":     "E-posta Servisi",
-			"auth":     "SSO Kimlik Doğrulama",
+			"auth":     "Oturum açma",
 		},
-		FooterTagline:    "Yazılım kalitesi dersi kapsamında geliştirilen, durumsuz ve CDN'siz bir Go vitrin uygulaması.",
-		FooterNavHeading: "Sayfalar",
-		FooterStackTitle: "Teknoloji",
-		FooterStack:      []string{"Go 1.26 standart kütüphane", "html/template + //go:embed", "VibeHub konteyner dağıtımı"},
-		FooterDisclaimer: DisclaimerText,
-		FooterNoteTR:     "Gayriresmi öğrenci demosu. İstanbul Okan Üniversitesi ile resmi bir bağı yoktur.",
-		Tracker:          turkishTracker(),
-		Account:          turkishAccount(),
+		Tracker:   turkishTracker(),
+		Dashboard: turkishDashboard(),
+		Account:   turkishAccount(),
 	}
 }
 
 func englishBundle() Bundle {
 	return Bundle{
-		LangCode:         "en",
-		SkipLink:         "Skip to main content",
-		MenuLabel:        "Menu",
-		LangLabel:        "Language",
-		ThemeLabel:       "Theme",
-		ThemeToDark:      "Switch to dark mode",
-		ThemeToLight:     "Switch to light mode",
-		BreadcrumbLabel:  "Breadcrumb",
-		SiteTitle:        "Istanbul Okan University Computer Engineering — Student Showcase",
-		UniversityName:   "ISTANBUL OKAN UNIVERSITY",
-		DepartmentName:   "Computer Engineering Department",
-		FacultyStrip:     "FACULTY OF ENGINEERING AND NATURAL SCIENCES · COMPUTER ENGINEERING · FACULTY PCB SHOWCASE",
-		NavHome:          "Home",
-		NavChat:          "AI Chat",
-		NavMail:          "Contact",
-		NavApp:           "Control Panel",
-		NavTracker:       "Tracker",
-		NavResearch:      "Research",
-		NavLabs:          "Labs",
-		NavCurriculum:    "Curriculum",
-		NavLogin:         "Login",
-		NavLogout:        "Logout",
-		HeroKicker:       "CENG · ENGINEERING FROM SILICON TO CLOUD",
-		HeroTitle:        "Computer Engineering Student Showcase",
-		HeroSubtitle:     "A stateless Go standard-library web application demonstrating software quality, clean architecture, and cloud-native engineering practices.",
-		HeroPrimaryCTA:   "Open Control Panel",
-		HeroSecondaryCTA: "Try AI Chat",
-		HeroStats: []Stat{
-			{Value: "0", Label: "external CDN requests"},
-			{Value: "TR · EN", Label: "bilingual interface"},
-			{Value: "20 s", Label: "graceful shutdown budget"},
-		},
-		HeroImageAlt:  "Original printed circuit board illustration with copper traces and a central CENG processor",
-		ConsoleTitle:  "ceng-pcb-telemetry // live status feed",
-		ConsoleBadge:  "SIMULATED LIVE",
-		ConsolePause:  "Pause",
-		ConsoleResume: "Resume",
-		ConsoleLines: []string{
-			"[00:01] SYS  boot okan-ceng/pcb-showcase go1.26 stateless=true",
-			"[00:02] NET  http listener bound on :8080 (read-header-timeout=5s)",
-			"[00:03] SEC  headers active: CSP=self X-Frame-Options=DENY",
-			"[00:04] I18N locale catalog ready default=tr active=en",
-			"[00:05] PROBE GET /healthz -> 200 OK · GET /readyz -> 200 OK",
-			"[00:06] PCB  bus-0 clock=120MHz temp=38.4C crc=PASS",
-			"[00:07] LAB  ceng413 quality-gate vet=PASS race-tests=PASS",
-			"[00:08] SYNC standby — zero CDN, self-hosted Red Hat fonts loaded",
-		},
-		IntroHeading:   "About the Department",
-		IntroLead:      "Istanbul Okan University Computer Engineering combines foundational computer science with practical systems engineering and industry quality standards.",
-		IntroParagraph: "This unofficial student demo showcases clean layered Go design, hardened non-root container packaging, strict zero-secret handling, and resilient cloud-native conventions.",
-		Pillars: []Pillar{
-			{
-				Code:  "01 // SYSTEMS",
-				Title: "Hardware & Embedded Systems",
-				Body:  "Digital logic, computer architecture, PCB-level telemetry, and hardware-software co-design.",
-			},
-			{
-				Code:  "02 // SOFTWARE",
-				Title: "Software Quality & DevSecOps",
-				Body:  "Stateless Go services, automated tests, hardened containers, and repeatable CI quality gates.",
-			},
-			{
-				Code:  "03 // INTELLIGENCE",
-				Title: "AI & Data Engineering",
-				Body:  "Machine learning, language-model integration, and observable distributed data pipelines.",
-			},
-		},
-		FeaturesHeading:   "Explore the Platform",
-		FeaturesLead:      "Each module switches on through environment variables and degrades safely when it is not configured.",
-		FeatureOpen:       "Open",
+		LangCode:          "en",
+		SkipLink:          "Skip to main content",
+		MenuLabel:         "Menu",
+		LangLabel:         "Language",
+		ThemeLabel:        "Theme",
+		ThemeToDark:       "Switch to dark mode",
+		ThemeToLight:      "Switch to light mode",
+		BreadcrumbLabel:   "Breadcrumb",
+		SiteTitle:         "CEE Tracker",
+		SiteDescription:   "Track requirements, sprints and tests in one place; a requirement's status is proven by its test results.",
+		NavHome:           "Dashboard",
+		NavChat:           "AI assistant",
+		NavMail:           "Contact",
+		NavApp:            "System status",
+		NavTracker:        "Projects",
+		SideProjects:      "Your projects",
+		SideAllProjects:   "All projects",
+		SideMore:          "More",
+		FooterLine:        "CEE Tracker · Go and PostgreSQL",
+		NavLogin:          "Login",
+		NavLogout:         "Logout",
 		FormSending:       "Sending…",
-		ChatTitle:         "Department AI Chat",
-		ChatSubtitle:      "Connects to the configured VK_LLM_* endpoint to answer technical and department questions.",
+		ChatTitle:         "AI assistant",
+		ChatSubtitle:      "Get help writing requirements, acceptance criteria and test steps. Works when VK_LLM_* is set.",
 		ChatNotConfigured: "AI not configured",
 		ChatPromptLabel:   "Your message",
-		ChatPromptHint:    "Example: What makes a Go web service stateless and cloud-native?",
+		ChatPromptHint:    "Example: Write acceptance criteria for the sign-in page.",
 		ChatSubmit:        "Send",
 		ChatReplyHeading:  "Assistant Reply",
 		ChatValidationErr: "Please enter a non-empty message.",
 		ChatServiceErr:    "The AI service is currently unavailable. Please try again later.",
 		ChatEmptyTitle:    "Start with a question",
-		ChatEmptyBody:     "Ask about the department, courses, or software engineering.",
+		ChatEmptyBody:     "Ask about requirements, tests or software quality.",
 		ChatSuggestLabel:  "Or pick a suggested question:",
 		ChatSuggestions: []string{
-			"How do you design a stateless Go web service?",
-			"Which tests matter most for software quality?",
-			"What do students learn in embedded systems?",
+			"Write a requirement for password reset.",
+			"Suggest test steps for: a user signs in with email.",
+			"What makes a good acceptance criterion?",
 		},
 		ChatYouLabel:      "You",
 		ChatBotLabel:      "Assistant",
 		ChatShortcutHint:  "Press Ctrl + Enter to send",
-		MailTitle:         "Contact Form",
-		MailSubtitle:      "Sends your message to the department through the VibeHub mail gateway when it is linked.",
+		MailTitle:         "Contact",
+		MailSubtitle:      "Send a question or feedback. Works when the VibeHub mail gateway is linked.",
 		MailDisabled:      "Contact form is currently disabled (VK_MAIL_* or CONTACT_EMAIL not configured).",
 		MailNameLabel:     "Full Name",
 		MailEmailLabel:    "Email Address",
@@ -462,11 +316,11 @@ func englishBundle() Bundle {
 		MailEmailHint:     "Format: name@example.edu",
 		MailAsideTitle:    "What happens to your message?",
 		MailAsidePoints: []string{
-			"The form goes only to the department contact address, through the VibeHub mail gateway.",
+			"The form goes only to the project contact address, through the VibeHub mail gateway.",
 			"Inputs are validated server-side for length and format.",
 			"Your personal data is never written to logs.",
 		},
-		AppTitle:          "Linked Components Control Panel",
+		AppTitle:          "System status",
 		AppSubtitle:       "Platform components detected solely by VibeHub environment variable presence.",
 		AppSecurityNote:   "Security rule: This panel reports presence only. Secret values, credentials, and tokens are never displayed.",
 		AppColComponent:   "Component",
@@ -485,15 +339,10 @@ func englishBundle() Bundle {
 			"rustfs":   "RustFS Object Storage",
 			"llm":      "AI / LLM Backend",
 			"mail":     "Mail Gateway",
-			"auth":     "SSO Authentication",
+			"auth":     "Sign-in",
 		},
-		FooterTagline:    "A stateless, CDN-free Go showcase built for the software quality course.",
-		FooterNavHeading: "Pages",
-		FooterStackTitle: "Stack",
-		FooterStack:      []string{"Go 1.26 standard library", "html/template + //go:embed", "VibeHub container deploy"},
-		FooterDisclaimer: DisclaimerText,
-		FooterNoteTR:     "",
-		Tracker:          englishTracker(),
-		Account:          englishAccount(),
+		Tracker:   englishTracker(),
+		Dashboard: englishDashboard(),
+		Account:   englishAccount(),
 	}
 }

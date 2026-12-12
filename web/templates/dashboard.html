@@ -1,0 +1,129 @@
+{{define "content"}}
+<section class="page-hero">
+  <div class="container">
+    <div class="page-hero-row">
+      <div>
+        <h1 class="welcome-title">{{.T.Dashboard.Greeting}}{{with .UserName}}, {{.}}{{end}}</h1>
+        <p class="page-lead">{{.T.Dashboard.Lead}}</p>
+      </div>
+      {{if .IsConfigured}}
+      <a class="btn btn-primary btn-sm" href="/tracker#new-project-title">{{template "icon" "plus"}}{{.T.Dashboard.NewProject}}</a>
+      {{end}}
+    </div>
+  </div>
+</section>
+
+<section class="section section-tight">
+  <div class="container dash">
+    {{if not .IsConfigured}}
+      <div class="panel"><p>{{.T.Dashboard.NotConfigured}}</p></div>
+    {{else if not .Projects}}
+      <div class="panel">
+        <h2 class="panel-title">{{.T.Dashboard.EmptyTitle}}</h2>
+        <p class="page-lead">{{.T.Dashboard.EmptyBody}}</p>
+        <p class="form-actions"><a class="btn btn-primary" href="/tracker#new-project-title">{{template "icon" "plus"}}{{.T.Dashboard.NewProject}}</a></p>
+      </div>
+    {{else}}
+      <div class="dash-totals">
+        <div class="tile tile-verified">
+          <p class="tile-label"><span class="dot dot-verified" aria-hidden="true"></span>{{.T.Dashboard.TotalVerified}}</p>
+          <p class="tile-value">{{.Totals.Verified}} <span class="tile-sub">{{.T.Dashboard.OfTotal}} {{.Totals.Total}}</span></p>
+        </div>
+        <div class="tile tile-failed">
+          <p class="tile-label"><span class="dot dot-failed" aria-hidden="true"></span>{{.T.Dashboard.TotalFailed}}</p>
+          <p class="tile-value">{{.Totals.Failed}}</p>
+        </div>
+        <div class="tile tile-waiting">
+          <p class="tile-label"><span class="dot dot-waiting" aria-hidden="true"></span>{{.T.Dashboard.TotalWaiting}}</p>
+          <p class="tile-value">{{.Totals.Waiting}}</p>
+        </div>
+        <div class="tile">
+          <p class="tile-label">{{template "icon" "history"}}{{.T.Dashboard.TotalRuns}}</p>
+          <p class="tile-value">{{.RunsThisWeek}}</p>
+        </div>
+      </div>
+
+      <section aria-labelledby="sprints-title">
+        <h2 id="sprints-title" class="dash-heading">{{.T.Dashboard.SprintsHeading}}</h2>
+        {{if .Sprints}}
+        <div class="sprint-grid">
+          {{range .Sprints}}
+          <article class="sprint-card">
+            <div class="sprint-card-head">
+              <h3 class="sprint-card-title">{{.ProjectName}} · {{.Name}}</h3>
+              <span class="code">{{.Code}}</span>
+            </div>
+            {{with .Goal}}<p class="sprint-card-goal">{{.}}</p>{{end}}
+            <svg class="progress" viewBox="0 0 100 8" preserveAspectRatio="none" role="img" aria-label="{{$.T.Dashboard.ProgressLabel}}: {{.Counts.Verified}} {{$.T.Dashboard.TotalVerified}}, {{.Counts.Failed}} {{$.T.Dashboard.TotalFailed}}, {{.Counts.Waiting}} {{$.T.Dashboard.TotalWaiting}}">
+              <rect class="progress-track" width="100" height="8"/>
+              {{range .Bars}}<rect class="progress-{{.StatusCode}}" x="{{.X}}" width="{{.Width}}" height="8"/>{{end}}
+            </svg>
+            <div class="sprint-card-foot">
+              <span>{{.Counts.Verified}} {{$.T.Tracker.StatusName "verified"}} · {{.Counts.Failed}} {{$.T.Tracker.StatusName "failed"}} · {{.Counts.Waiting}} {{$.T.Tracker.StatusName "waiting"}}</span>
+              <a href="/tracker/projects/{{.ProjectID}}/sprints/{{.SprintID}}/board">{{$.T.Dashboard.OpenBoard}}</a>
+            </div>
+          </article>
+          {{end}}
+        </div>
+        {{else}}
+        <p class="empty-note">{{.T.Dashboard.SprintsEmpty}}</p>
+        {{end}}
+      </section>
+
+      <div class="dash-split">
+        <section class="panel" aria-labelledby="attention-title">
+          <h2 id="attention-title" class="dash-heading">{{template "icon" "alert"}}{{.T.Dashboard.AttentionTitle}}</h2>
+          {{if .Attention}}
+          <ul class="dash-list" role="list">
+            {{range .Attention}}
+            <li class="dash-row">
+              <div class="dash-row-main">
+                <p class="dash-row-title"><span class="code">{{.Code}}</span> <a href="/tracker/projects/{{.ProjectID}}/requirements/{{.RequirementID}}">{{.Title}}</a></p>
+                <p class="dash-row-meta"><a href="/tracker/projects/{{.ProjectID}}/runs/{{.RunID}}">{{.RunCode}}</a> {{$.T.Dashboard.FailedAtStep}} {{.StepPosition}}{{with .StepAction}}: {{.}}{{end}} · {{.ProjectName}}</p>
+              </div>
+            </li>
+            {{end}}
+          </ul>
+          {{else}}
+          <p class="empty-note">{{.T.Dashboard.AttentionEmpty}}</p>
+          {{end}}
+        </section>
+
+        <section class="panel" aria-labelledby="runs-title">
+          <h2 id="runs-title" class="dash-heading">{{template "icon" "history"}}{{.T.Dashboard.RunsTitle}}</h2>
+          {{if .Runs}}
+          <ul class="dash-list" role="list">
+            {{range .Runs}}
+            <li class="dash-row">
+              <div class="dash-row-main">
+                <p class="dash-row-title"><a href="/tracker/projects/{{.ProjectID}}/runs/{{.RunID}}"><span class="code">{{.Code}}</span> {{.Title}}</a></p>
+                <p class="dash-row-meta">{{.StartedBy}} · {{localTime .StartedAt}} · {{.ProjectName}}</p>
+              </div>
+              <span class="test-status test-{{.StatusCode}}">{{$.T.Tracker.TestStatusName .StatusCode}}</span>
+            </li>
+            {{end}}
+          </ul>
+          {{else}}
+          <p class="empty-note">{{.T.Dashboard.RunsEmpty}}</p>
+          {{end}}
+        </section>
+      </div>
+
+      <section aria-labelledby="projects-title">
+        <h2 id="projects-title" class="dash-heading">{{.T.Dashboard.ProjectsTitle}} <a href="/tracker">{{.T.SideAllProjects}}</a></h2>
+        <div class="sprint-grid">
+          {{range .Projects}}
+          <a class="sprint-card board-card-link" href="/tracker/projects/{{.ID}}">
+            <div class="sprint-card-head">
+              <span class="sprint-card-title"><span class="dot dot-{{.WorstCode}}" aria-hidden="true"></span> {{.Name}}</span>
+              <span class="role-badge role-{{.RoleCode}}">{{$.T.Tracker.RoleName .RoleCode}}</span>
+            </div>
+            <span class="sprint-card-foot"><span>{{.Counts.Total}} {{$.T.Dashboard.Requirements}} · {{.Counts.Verified}} {{$.T.Tracker.StatusName "verified"}} · {{.Counts.Failed}} {{$.T.Tracker.StatusName "failed"}}</span></span>
+          </a>
+          {{end}}
+        </div>
+      </section>
+    {{end}}
+  </div>
+</section>
+{{end}}

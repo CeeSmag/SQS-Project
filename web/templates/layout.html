@@ -4,153 +4,59 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="{{or .Theme "light dark"}}">
-  <meta name="theme-color" content="#144B8E">
-  <meta name="description" content="{{.T.HeroSubtitle}}">
+  <meta name="theme-color" content="#2563EB">
+  <meta name="description" content="{{.T.SiteDescription}}">
   <title>{{.PageTitle}} — {{.T.SiteTitle}}</title>
-  <link rel="icon" type="image/png" href="/static/img/okan-favicon.png?v={{.AssetVersion}}">
+  <link rel="icon" type="image/svg+xml" href="/static/img/favicon.svg?v={{.AssetVersion}}">
   <link rel="preload" href="/static/fonts/red-hat-display-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/css/main.css?v={{.AssetVersion}}">
 </head>
 <body>
   <a class="skip-link" href="#main-content">{{.T.SkipLink}}</a>
 
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand-link" href="/">
-        <img class="okan-logo brand-logo" src="{{template "logo-src" .}}" alt="" width="52" height="52">
-        <span class="brand-text">
-          <span class="brand-title">{{.T.UniversityName}}</span>
-          <span class="brand-sub">{{.T.DepartmentName}}</span>
-        </span>
-      </a>
+  <div class="shell{{if not .IsAuthenticated}} shell-plain{{end}}">
+    {{if .IsAuthenticated}}
+    <aside class="sidebar" aria-label="{{.T.MenuLabel}}">
+      {{template "sidebar-body" .}}
+    </aside>
+    {{end}}
 
-      <nav class="primary-nav" aria-label="Primary">
-        <ul class="nav-list" role="list">
-          <li><a class="nav-link" href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{.T.NavHome}}</a></li>
-          <li><a class="nav-link" href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{.T.NavChat}}</a></li>
-          <li><a class="nav-link" href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{.T.NavMail}}</a></li>
-          <li><a class="nav-link" href="/tracker"{{if eq .ActivePath "/tracker"}} aria-current="page"{{end}}>{{.T.NavTracker}}</a></li>
-          <li><a class="nav-link" href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{.T.NavApp}}</a></li>
-        </ul>
-      </nav>
-
-      <nav class="secondary-nav" aria-label="Secondary">
-        <ul class="nav-list" role="list">
-          <li><a class="nav-link nav-link-quiet" href="/#about">{{.T.NavResearch}}</a></li>
-          <li><a class="nav-link nav-link-quiet" href="/#pillars">{{.T.NavLabs}}</a></li>
-          <li><a class="nav-link nav-link-quiet" href="/#features">{{.T.NavCurriculum}}</a></li>
-        </ul>
-      </nav>
-
-      <div class="header-actions">
+    <div class="workspace">
+      <header class="topbar">
+        {{if .IsAuthenticated}}
+        <button class="icon-btn menu-btn" type="button" popovertarget="mobile-menu" aria-label="{{.T.MenuLabel}}">
+          {{template "icon" "menu"}}
+        </button>
+        {{end}}
+        <a class="brand-link{{if .IsAuthenticated}} topbar-brand{{end}}" href="/">{{template "brand-mark" .}}<span>{{.T.SiteTitle}}</span></a>
+        <span class="topbar-spacer"></span>
         <div class="lang-switch" role="group" aria-label="{{.T.LangLabel}}">
           <a class="lang-option" href="{{.CurrentPath}}?lang=tr" hreflang="tr" lang="tr"{{if eq .T.LangCode "tr"}} aria-current="true"{{end}}>TR</a>
           <a class="lang-option" href="{{.CurrentPath}}?lang=en" hreflang="en" lang="en"{{if eq .T.LangCode "en"}} aria-current="true"{{end}}>EN</a>
         </div>
-        <div class="theme-switch" role="group" aria-label="{{.T.ThemeLabel}}">
-          {{- /* CSS shows the link that leads away from the active theme, including the system theme when no choice is stored. */}}
-          <a class="theme-toggle theme-to-dark" href="{{.CurrentPath}}?theme=dark" aria-label="{{.T.ThemeToDark}}" title="{{.T.ThemeToDark}}">
-            <span class="theme-knob">{{template "icon" "sun"}}</span>
-          </a>
-          <a class="theme-toggle theme-to-light" href="{{.CurrentPath}}?theme=light" aria-label="{{.T.ThemeToLight}}" title="{{.T.ThemeToLight}}">
-            <span class="theme-knob">{{template "icon" "moon"}}</span>
-          </a>
-        </div>
-        {{if .AuthEnabled}}
-          {{if .IsAuthenticated}}
-            <form class="auth-form" method="POST" action="/logout">
-              <button class="btn btn-glass btn-sm auth-btn" type="submit">{{.T.NavLogout}}</button>
-            </form>
-          {{else}}
-            <a class="btn btn-primary btn-sm auth-btn" href="/login">{{.T.NavLogin}}</a>
-          {{end}}
-        {{end}}
-        <button class="menu-btn" type="button" popovertarget="mobile-menu" aria-label="{{.T.MenuLabel}}">
-          {{template "icon" "menu"}}
-        </button>
-      </div>
-    </div>
+        {{- /* CSS shows the link that leads away from the active theme, including the system theme when no choice is stored. */}}
+        <a class="icon-btn theme-toggle theme-to-dark" href="{{.CurrentPath}}?theme=dark" aria-label="{{.T.ThemeToDark}}" title="{{.T.ThemeToDark}}">{{template "icon" "moon"}}</a>
+        <a class="icon-btn theme-toggle theme-to-light" href="{{.CurrentPath}}?theme=light" aria-label="{{.T.ThemeToLight}}" title="{{.T.ThemeToLight}}">{{template "icon" "sun"}}</a>
+      </header>
 
-    <div id="mobile-menu" class="mobile-menu" popover>
-      <nav aria-label="{{.T.MenuLabel}}">
-        <ul class="mobile-list" role="list">
-          <li><a href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{template "icon" "home"}}{{.T.NavHome}}</a></li>
-          <li><a href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{template "icon" "chat"}}{{.T.NavChat}}</a></li>
-          <li><a href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{template "icon" "mail"}}{{.T.NavMail}}</a></li>
-          <li><a href="/tracker"{{if eq .ActivePath "/tracker"}} aria-current="page"{{end}}>{{template "icon" "check"}}{{.T.NavTracker}}</a></li>
-          <li><a href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{template "icon" "panel"}}{{.T.NavApp}}</a></li>
-        </ul>
-        <ul class="mobile-list mobile-list-quiet" role="list">
-          <li><a href="/#about">{{.T.NavResearch}}</a></li>
-          <li><a href="/#pillars">{{.T.NavLabs}}</a></li>
-          <li><a href="/#features">{{.T.NavCurriculum}}</a></li>
-        </ul>
-        {{if .AuthEnabled}}
-          <ul class="mobile-list mobile-list-quiet" role="list">
-            {{if .IsAuthenticated}}
-              <li><form class="auth-form" method="POST" action="/logout"><button type="submit">{{.T.NavLogout}}</button></form></li>
-            {{else}}
-              <li><a href="/login">{{.T.NavLogin}}</a></li>
-            {{end}}
-          </ul>
-        {{end}}
-      </nav>
-    </div>
-  </header>
+      <main id="main-content" tabindex="-1">
+        {{template "content" .}}
+      </main>
 
-  <div class="faculty-strip">
-    <div class="container faculty-strip-inner">
-      <span class="strip-dot" aria-hidden="true"></span>
-      <span class="strip-text">{{.T.FacultyStrip}}</span>
+      <footer class="app-footer">
+        <p>{{.T.FooterLine}}</p>
+      </footer>
     </div>
   </div>
 
-  <main id="main-content" tabindex="-1">
-    {{template "content" .}}
-  </main>
-
-  <footer class="site-footer">
-    <div class="container footer-grid">
-      <div class="footer-brand">
-        <div class="footer-brand-row">
-          <img class="okan-logo footer-logo" src="{{template "logo-src" .}}" alt="" width="48" height="48">
-          <div>
-            <p class="footer-brand-title">{{.T.UniversityName}}</p>
-            <p class="footer-brand-sub">{{.T.DepartmentName}}</p>
-          </div>
-        </div>
-        <p class="footer-tagline">{{.T.FooterTagline}}</p>
-      </div>
-
-      <nav class="footer-col" aria-labelledby="footer-nav-heading">
-        <h2 id="footer-nav-heading" class="footer-heading">{{.T.FooterNavHeading}}</h2>
-        <ul role="list">
-          <li><a href="/">{{.T.NavHome}}</a></li>
-          <li><a href="/chat">{{.T.NavChat}}</a></li>
-          <li><a href="/mail">{{.T.NavMail}}</a></li>
-          <li><a href="/tracker">{{.T.NavTracker}}</a></li>
-          <li><a href="/app">{{.T.NavApp}}</a></li>
-        </ul>
-      </nav>
-
-      <div class="footer-col">
-        <h2 class="footer-heading">{{.T.FooterStackTitle}}</h2>
-        <ul role="list">
-          {{range .T.FooterStack}}<li>{{.}}</li>{{end}}
-        </ul>
-      </div>
+  {{if .IsAuthenticated}}
+  <div id="mobile-menu" class="mobile-menu" popover>
+    <div class="sidebar-body">
+      {{template "sidebar-body" .}}
     </div>
-
-    <div class="container footer-bottom">
-      <p class="footer-disclaimer"{{if eq .T.LangCode "tr"}} lang="en"{{end}}>{{.T.FooterDisclaimer}}</p>
-      {{if .T.FooterNoteTR}}
-        <p class="footer-sub">{{.T.FooterNoteTR}}</p>
-      {{end}}
-    </div>
-  </footer>
-  {{if eq .ActivePath "/"}}
-  <script src="/static/js/console.js?v={{.AssetVersion}}" defer></script>
+  </div>
   {{end}}
+
   {{if eq .ActivePath "/tracker"}}
   <script src="/static/js/board.js?v={{.AssetVersion}}" defer></script>
   {{end}}
@@ -161,6 +67,54 @@
 </html>
 {{end}}
 
+{{/* sidebar-body is the navigation shared by the sidebar and the phone menu. */}}
+{{define "sidebar-body"}}
+  <a class="brand-link" href="/">{{template "brand-mark" .}}<span>{{.T.SiteTitle}}</span></a>
+
+  <nav class="side-nav" aria-label="{{.T.MenuLabel}}">
+    <ul role="list">
+      <li><a class="side-link" href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{template "icon" "dashboard"}}<span class="side-text">{{.T.NavHome}}</span></a></li>
+      <li><a class="side-link" href="/tracker"{{if eq .ActivePath "/tracker"}} aria-current="page"{{end}}>{{template "icon" "folder"}}<span class="side-text">{{.T.NavTracker}}</span></a></li>
+    </ul>
+  </nav>
+
+  {{if .Nav}}
+  <nav class="side-nav" aria-label="{{.T.SideProjects}}">
+    <p class="side-label">{{.T.SideProjects}}</p>
+    <ul role="list">
+      {{range .Nav}}
+      <li><a class="side-link" href="/tracker/projects/{{.ID}}"><span class="project-dot" aria-hidden="true"></span><span class="side-text">{{.Name}}</span></a></li>
+      {{end}}
+      <li><a class="side-link" href="/tracker"><span class="side-text">{{.T.SideAllProjects}}</span></a></li>
+    </ul>
+  </nav>
+  {{end}}
+
+  <div class="side-foot">
+    <nav class="side-nav" aria-label="{{.T.SideMore}}">
+      <ul role="list">
+        <li><a class="side-link" href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{template "icon" "spark"}}<span class="side-text">{{.T.NavChat}}</span></a></li>
+        <li><a class="side-link" href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{template "icon" "mail"}}<span class="side-text">{{.T.NavMail}}</span></a></li>
+        <li><a class="side-link" href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{template "icon" "shield"}}<span class="side-text">{{.T.NavApp}}</span></a></li>
+      </ul>
+    </nav>
+    {{if .UserName}}
+    <div class="side-user">
+      <span class="initials" aria-hidden="true">{{.UserInitials}}</span>
+      <span class="side-user-name">{{.UserName}}</span>
+      {{if .AuthEnabled}}
+      <form class="auth-form" method="POST" action="/logout">
+        <button class="icon-btn" type="submit" aria-label="{{.T.NavLogout}}" title="{{.T.NavLogout}}">{{template "icon" "logout"}}</button>
+      </form>
+      {{end}}
+    </div>
+    {{end}}
+  </div>
+{{end}}
+
+{{/* brand-mark is the CEE Tracker logo: a blue tile with a check mark. */}}
+{{define "brand-mark"}}<img class="brand-mark" src="/static/img/favicon.svg?v={{.AssetVersion}}" alt="" width="28" height="28">{{end}}
+
 {{/*
   icon renders a decorative 24px stroke icon. Icons are inline so they inherit
   currentColor and need no extra requests; presentation attributes are used
@@ -168,11 +122,13 @@
   Component keys from config (database, redis, rustfs, llm, mail, auth) are
   accepted directly as icon names.
 */}}
-{{/* logo-src is the official university emblem URL for the active language. */}}
-{{define "logo-src"}}/static/img/{{if eq .T.LangCode "en"}}okan-logo-en.svg{{else}}okan-logo-tr.svg{{end}}?v={{.AssetVersion}}{{end}}
-
 {{define "icon"}}<svg class="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 {{- if eq . "arrow"}}<path d="M5 12h14M13 6l6 6-6 6"/>
+{{- else if eq . "dashboard"}}<rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/>
+{{- else if eq . "folder"}}<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>
+{{- else if eq . "logout"}}<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15M10 16.5 14.5 12 10 7.5M14.5 12H4"/>
+{{- else if eq . "plus"}}<path d="M12 5v14M5 12h14"/>
+{{- else if eq . "history"}}<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5M12 7.5V12l3 2"/>
 {{- else if eq . "menu"}}<path d="M4 7h16M4 12h16M4 17h16"/>
 {{- else if eq . "home"}}<path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>
 {{- else if eq . "chat"}}<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.2A8 8 0 1 1 20 12z"/><path d="M8.5 12h.01M12 12h.01M15.5 12h.01"/>
