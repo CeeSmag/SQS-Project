@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 func requirementContract(t *testing.T, newStore func(t *testing.T) tracker.Store) {

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
+	"github.com/ceesmag/sqs-project/internal/account"
 )
 
 // StoreContract runs the shared store behaviour against fresh stores built by

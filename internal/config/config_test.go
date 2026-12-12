@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
+	"github.com/ceesmag/sqs-project/internal/config"
 )
 
 func TestLoadFromEnv(t *testing.T) {

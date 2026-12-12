@@ -6,9 +6,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/service"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
 )
 
 const testPassword = "correct horse"

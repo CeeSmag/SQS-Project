@@ -8,7 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
+	"github.com/ceesmag/sqs-project/internal/account"
 )
 
 // accountEmailIndex is the unique index that keeps one password account per

@@ -19,15 +19,15 @@ import (
 	// (about 450 KB) to load displayZone.
 	_ "time/tzdata"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/server"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/postgres"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
-	"github.com/okan-ceng/faculty-pcb-showcase/web"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/config"
+	"github.com/ceesmag/sqs-project/internal/handler"
+	"github.com/ceesmag/sqs-project/internal/server"
+	"github.com/ceesmag/sqs-project/internal/service"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/store/postgres"
+	"github.com/ceesmag/sqs-project/internal/tracker"
+	"github.com/ceesmag/sqs-project/web"
 )
 
 // displayZone is the time zone tracker pages show times in: the department

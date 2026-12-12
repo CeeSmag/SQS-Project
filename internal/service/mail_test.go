@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/ceesmag/sqs-project/internal/config"
+	"github.com/ceesmag/sqs-project/internal/service"
 )
 
 const testMailToken = "vk-mail-token-secret"

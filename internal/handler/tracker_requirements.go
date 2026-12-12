@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 type trackerEpicView struct {

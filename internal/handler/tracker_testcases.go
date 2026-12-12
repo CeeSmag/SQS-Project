@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 // testCaseFilterView echoes the active filter back into the filter form.

@@ -12,13 +12,13 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/server"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
-	"github.com/okan-ceng/faculty-pcb-showcase/web"
+	"github.com/ceesmag/sqs-project/internal/config"
+	"github.com/ceesmag/sqs-project/internal/handler"
+	"github.com/ceesmag/sqs-project/internal/server"
+	"github.com/ceesmag/sqs-project/internal/service"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/tracker"
+	"github.com/ceesmag/sqs-project/web"
 )
 
 func buildTestRouter(t *testing.T, authCfg config.Auth) http.Handler {

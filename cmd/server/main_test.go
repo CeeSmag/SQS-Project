@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/config"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
 )
 
 func TestRun_GracefulShutdownAndProbes(t *testing.T) {

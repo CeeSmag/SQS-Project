@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 // seedRequirements adds epic 1 ("Login") with REQ-01 "Sign in" and REQ-02

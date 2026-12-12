@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
+	"github.com/ceesmag/sqs-project/internal/config"
 )
 
 const (

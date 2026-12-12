@@ -8,7 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 // foreignKeyViolation is the PostgreSQL SQLSTATE for a broken reference.

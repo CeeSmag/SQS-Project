@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/theme"
+	"github.com/ceesmag/sqs-project/internal/theme"
 )
 
 func TestMode_Code(t *testing.T) {

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 var _ tracker.Store = (*Store)(nil)

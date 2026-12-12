@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 var (

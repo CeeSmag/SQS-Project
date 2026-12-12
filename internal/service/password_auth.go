@@ -6,7 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
+	"github.com/ceesmag/sqs-project/internal/account"
 )
 
 // AccountCookieName holds the built-in sign-in session token. The cookie

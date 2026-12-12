@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/i18n"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 const trackerPath = "/tracker"

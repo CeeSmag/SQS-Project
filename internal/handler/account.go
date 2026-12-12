@@ -4,9 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/i18n"
+	"github.com/ceesmag/sqs-project/internal/service"
 )
 
 // afterSignUp is where a new account lands: the tracker, where they can

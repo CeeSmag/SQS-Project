@@ -6,8 +6,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
 )
 
 const testPassword = "correct horse"

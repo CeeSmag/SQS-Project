@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/config"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
+	"github.com/ceesmag/sqs-project/internal/config"
+	"github.com/ceesmag/sqs-project/internal/service"
 )
 
 func TestChatService_Ask(t *testing.T) {

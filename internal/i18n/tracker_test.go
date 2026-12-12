@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
+	"github.com/ceesmag/sqs-project/internal/i18n"
 )
 
 // TestTrackerText_Complete makes sure every tracker label exists in both

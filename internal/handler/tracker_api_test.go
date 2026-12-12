@@ -8,11 +8,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/handler"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/service"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/handler"
+	"github.com/ceesmag/sqs-project/internal/service"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 func TestHandler_APIRequirements(t *testing.T) {

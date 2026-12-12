@@ -5,7 +5,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 // CreateTestCase implements tracker.TestCaseStore.

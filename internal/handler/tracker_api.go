@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/i18n"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/i18n"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 // apiError is the JSON body of every failed API call. Code is stable for

@@ -1,4 +1,4 @@
-module github.com/okan-ceng/faculty-pcb-showcase
+module github.com/ceesmag/sqs-project
 
 go 1.26
 

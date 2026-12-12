@@ -3,9 +3,9 @@ package memory_test
 import (
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account/accounttest"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/memory"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/account/accounttest"
+	"github.com/ceesmag/sqs-project/internal/store/memory"
 )
 
 func TestStore_AccountContract(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/web"
+	"github.com/ceesmag/sqs-project/web"
 )
 
 var (

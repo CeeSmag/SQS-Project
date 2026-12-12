@@ -3,7 +3,7 @@ package tracker_test
 import (
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 func TestRole_CodeRoundTrip(t *testing.T) {

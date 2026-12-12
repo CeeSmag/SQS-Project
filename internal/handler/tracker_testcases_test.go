@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker"
 )
 
 // seedTestCase adds TC-01 "Valid login" linked to REQ-01 with two steps.

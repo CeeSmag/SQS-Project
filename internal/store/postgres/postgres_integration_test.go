@@ -14,11 +14,11 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/account/accounttest"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/store/postgres"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker"
-	"github.com/okan-ceng/faculty-pcb-showcase/internal/tracker/trackertest"
+	"github.com/ceesmag/sqs-project/internal/account"
+	"github.com/ceesmag/sqs-project/internal/account/accounttest"
+	"github.com/ceesmag/sqs-project/internal/store/postgres"
+	"github.com/ceesmag/sqs-project/internal/tracker"
+	"github.com/ceesmag/sqs-project/internal/tracker/trackertest"
 )
 
 // These tests need a disposable PostgreSQL server:
