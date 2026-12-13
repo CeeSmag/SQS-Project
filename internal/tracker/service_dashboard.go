@@ -5,14 +5,6 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"time"
-)
-
-const (
-	// dashboardListLimit caps the attention and recent-run lists.
-	dashboardListLimit = 8
-	// dashboardWeek is the window counted as "this week".
-	dashboardWeek = 7 * 24 * time.Hour
 )
 
 // StatusCounts counts requirements by derived status.
@@ -38,15 +30,9 @@ func (c StatusCounts) Worst() RequirementStatus {
 	}
 }
 
-// Percent returns n as a whole percentage of the total, 0 when empty.
-func (c StatusCounts) Percent(n int) int {
-	if c.Total() == 0 {
-		return 0
-	}
-	return n * 100 / c.Total()
-}
-
-func (c *StatusCounts) add(status RequirementStatus) {
+// Add counts one requirement with the given status; anything that is neither
+// verified nor failed counts as waiting.
+func (c *StatusCounts) Add(status RequirementStatus) {
 	switch status {
 	case RequirementVerified:
 		c.Verified++
@@ -57,218 +43,246 @@ func (c *StatusCounts) add(status RequirementStatus) {
 	}
 }
 
-// Dashboard summarizes every active project the actor belongs to.
-type Dashboard struct {
-	Totals       StatusCounts
-	RunsThisWeek int
-	Projects     []DashboardProject
-	// Sprints are the active sprints, at most one per project.
-	Sprints []DashboardSprint
-	// Attention lists failed requirements with the test step that failed.
-	Attention []AttentionItem
-	// RecentRuns are the newest runs across projects.
-	RecentRuns []DashboardRun
+// NextStepKind says what would move a requirement closer to verified.
+type NextStepKind int
+
+const (
+	// NextUnknown marks an unset kind.
+	NextUnknown NextStepKind = iota
+	// NextFixFailure means the latest run of a linked test failed.
+	NextFixFailure
+	// NextWriteTest means no active test case is linked yet.
+	NextWriteTest
+	// NextRunTest means a linked test case has never been run.
+	NextRunTest
+	// NextFinishRun means a run was started but has steps without a result.
+	NextFinishRun
+)
+
+// Code returns the stable code of the kind ("failed", "write_test",
+// "run_test", "finish_run"), or "" when unknown.
+func (k NextStepKind) Code() string {
+	switch k {
+	case NextFixFailure:
+		return "failed"
+	case NextWriteTest:
+		return "write_test"
+	case NextRunTest:
+		return "run_test"
+	case NextFinishRun:
+		return "finish_run"
+	default:
+		return ""
+	}
 }
 
-// DashboardProject is one project with its requirement counts.
-type DashboardProject struct {
-	ProjectSummary
-	Counts StatusCounts
-}
-
-// DashboardSprint is an active sprint with its requirement counts.
-type DashboardSprint struct {
-	Project Project
-	Sprint  Sprint
-	Counts  StatusCounts
-}
-
-// AttentionItem is a failed requirement and the latest run that failed it.
-type AttentionItem struct {
-	Project     Project
+// NextStep is one open requirement and what it is waiting for.
+type NextStep struct {
+	Kind        NextStepKind
 	Requirement Requirement
-	Run         RunSummary
-	// FailedStep is the first failed step of that run.
+	// TestCase is the linked test that blocks the requirement; zero for
+	// NextWriteTest.
+	TestCase TestCase
+	// Run is the failed or unfinished run; zero for the other kinds.
+	Run RunSummary
+	// FailedStep is the first failed step of Run; only for NextFixFailure.
 	FailedStep RunStep
 }
 
-// DashboardRun is a run with the project it belongs to and who started it.
-type DashboardRun struct {
-	Project RunProject
-	RunSummary
-	StartedByName string
+// ProjectBrief answers the first questions about a project: what it is, how
+// it stands, who works on it and what to do next.
+type ProjectBrief struct {
+	ProjectSummary
+	// Counts covers active requirements only.
+	Counts  StatusCounts
+	Members []Member
+	// ActiveSprint is the running sprint, nil when none is.
+	ActiveSprint *Sprint
+	// NextSteps holds every requirement that is not verified, failures
+	// first and then by priority.
+	NextSteps []NextStep
 }
 
-// RunProject names the project of a run.
-type RunProject struct {
-	ID   int64
-	Name string
-}
-
-// Dashboard summarizes the actor's active projects: requirement counts,
-// active sprints, failed requirements and recent runs. Archived projects,
-// requirements and test cases are left out. Status follows the same rules as
-// the requirement lists and the board.
-func (s *Service) Dashboard(ctx context.Context, actor Actor) (Dashboard, error) {
+// Dashboard returns a brief of every active project the actor belongs to,
+// the ones with failures first. Archived projects, requirements and test
+// cases are left out. Status follows the same rules as the requirement lists
+// and the board.
+func (s *Service) Dashboard(ctx context.Context, actor Actor) ([]ProjectBrief, error) {
 	projects, err := s.store.ProjectsForUser(ctx, actor.UserKey)
 	if err != nil {
-		return Dashboard{}, fmt.Errorf("listing projects: %w", err)
+		return nil, fmt.Errorf("listing projects: %w", err)
 	}
 
-	d := Dashboard{
-		Projects:   make([]DashboardProject, 0, len(projects)),
-		Sprints:    make([]DashboardSprint, 0),
-		Attention:  make([]AttentionItem, 0),
-		RecentRuns: make([]DashboardRun, 0),
-	}
-	weekAgo := s.now().Add(-dashboardWeek)
+	briefs := make([]ProjectBrief, 0, len(projects))
 	for _, project := range projects {
 		if project.IsArchived() {
 			continue
 		}
-		if err := s.addProjectToDashboard(ctx, &d, project, weekAgo); err != nil {
-			return Dashboard{}, err
+		brief, err := s.projectBrief(ctx, project)
+		if err != nil {
+			return nil, err
 		}
+		briefs = append(briefs, brief)
 	}
-
-	slices.SortFunc(d.Attention, func(a, b AttentionItem) int {
-		return cmp.Or(b.Run.StartedAt.Compare(a.Run.StartedAt), cmp.Compare(b.Run.ID, a.Run.ID))
+	slices.SortStableFunc(briefs, func(a, b ProjectBrief) int {
+		return cmp.Compare(urgency(a.Counts), urgency(b.Counts))
 	})
-	slices.SortFunc(d.RecentRuns, func(a, b DashboardRun) int {
-		return cmp.Or(b.StartedAt.Compare(a.StartedAt), cmp.Compare(b.ID, a.ID))
-	})
-	d.Attention = d.Attention[:min(len(d.Attention), dashboardListLimit)]
-	d.RecentRuns = d.RecentRuns[:min(len(d.RecentRuns), dashboardListLimit)]
-	return d, nil
+	return briefs, nil
 }
 
-// addProjectToDashboard adds one project's counts, active sprint, failed
-// requirements and runs to d.
-func (s *Service) addProjectToDashboard(ctx context.Context, d *Dashboard, project ProjectSummary, weekAgo time.Time) error {
-	items, err := s.requirementItems(ctx, project.ID)
+// ProjectBrief returns the brief of one project, archived or not. Unknown
+// projects and non-members get ErrNotFound.
+func (s *Service) ProjectBrief(ctx context.Context, actor Actor, projectID int64) (ProjectBrief, error) {
+	project, role, err := s.membership(ctx, actor, projectID)
 	if err != nil {
-		return err
+		return ProjectBrief{}, err
 	}
-	runs, steps, err := s.runSummaries(ctx, project.ID, func(TestRun) bool { return true })
-	if err != nil {
-		return err
-	}
-	links, err := s.store.Links(ctx, project.ID)
-	if err != nil {
-		return fmt.Errorf("listing links of project %d: %w", project.ID, err)
-	}
+	return s.projectBrief(ctx, ProjectSummary{Project: project, Role: role})
+}
+
+func (s *Service) projectBrief(ctx context.Context, project ProjectSummary) (ProjectBrief, error) {
 	members, err := s.store.Members(ctx, project.ID)
 	if err != nil {
-		return fmt.Errorf("listing members of project %d: %w", project.ID, err)
+		return ProjectBrief{}, fmt.Errorf("listing members of project %d: %w", project.ID, err)
+	}
+	items, err := s.requirementItems(ctx, project.ID)
+	if err != nil {
+		return ProjectBrief{}, err
+	}
+	sprints, err := s.store.Sprints(ctx, project.ID)
+	if err != nil {
+		return ProjectBrief{}, fmt.Errorf("listing sprints of project %d: %w", project.ID, err)
 	}
 
-	status := make(map[int64]RequirementStatus, len(items))
-	entry := DashboardProject{ProjectSummary: project}
+	project.MemberCount = len(members)
+	brief := ProjectBrief{ProjectSummary: project, Members: members}
+	open := make([]Requirement, 0, len(items))
 	for _, item := range items {
 		if item.IsArchived() {
 			continue
 		}
-		status[item.ID] = item.Status
-		entry.Counts.add(item.Status)
-	}
-	d.Projects = append(d.Projects, entry)
-	d.Totals.Verified += entry.Counts.Verified
-	d.Totals.Failed += entry.Counts.Failed
-	d.Totals.Waiting += entry.Counts.Waiting
-
-	if err := s.addActiveSprint(ctx, d, project.Project, status); err != nil {
-		return err
-	}
-	d.Attention = append(d.Attention, attentionItems(project.Project, items, links, runs, steps)...)
-
-	names := make(map[string]string, len(members))
-	for _, m := range members {
-		names[m.Key] = m.Name
-	}
-	for _, run := range runs {
-		if !run.StartedAt.Before(weekAgo) {
-			d.RunsThisWeek++
+		brief.Counts.Add(item.Status)
+		if item.Status != RequirementVerified {
+			open = append(open, item.Requirement)
 		}
-		d.RecentRuns = append(d.RecentRuns, DashboardRun{
-			Project:       RunProject{ID: project.ID, Name: project.Name},
-			RunSummary:    run,
-			StartedByName: names[run.StartedBy],
-		})
 	}
-	return nil
+	if i := slices.IndexFunc(sprints, func(sp Sprint) bool { return sp.State == SprintActive }); i >= 0 {
+		brief.ActiveSprint = &sprints[i]
+	}
+	brief.NextSteps, err = s.nextSteps(ctx, project.ID, open)
+	if err != nil {
+		return ProjectBrief{}, err
+	}
+	return brief, nil
 }
 
-// addActiveSprint adds the project's active sprint, if any, counting its
-// active requirements by status.
-func (s *Service) addActiveSprint(
-	ctx context.Context,
-	d *Dashboard,
-	project Project,
-	status map[int64]RequirementStatus,
-) error {
-	sprints, err := s.store.Sprints(ctx, project.ID)
-	if err != nil {
-		return fmt.Errorf("listing sprints of project %d: %w", project.ID, err)
+// nextSteps finds what each open requirement waits for.
+func (s *Service) nextSteps(ctx context.Context, projectID int64, open []Requirement) ([]NextStep, error) {
+	next := make([]NextStep, 0, len(open))
+	if len(open) == 0 {
+		return next, nil
 	}
-	i := slices.IndexFunc(sprints, func(sp Sprint) bool { return sp.State == SprintActive })
-	if i < 0 {
-		return nil
-	}
-	sprintItems, err := s.store.SprintItems(ctx, project.ID)
-	if err != nil {
-		return fmt.Errorf("listing sprint items of project %d: %w", project.ID, err)
-	}
-	entry := DashboardSprint{Project: project, Sprint: sprints[i]}
-	for _, item := range sprintItems {
-		if st, ok := status[item.RequirementID]; ok && item.SprintID == entry.Sprint.ID {
-			entry.Counts.add(st)
-		}
-	}
-	d.Sprints = append(d.Sprints, entry)
-	return nil
-}
 
-// attentionItems pairs each failed active requirement with the latest failed
-// run of an active test case linked to it, and that run's first failed step.
-func attentionItems(
-	project Project,
-	items []RequirementItem,
-	links []Link,
-	runs []RunSummary,
-	steps map[int64][]RunStep,
-) []AttentionItem {
-	failedRun := make(map[int64]RunSummary)
+	cases, err := s.store.TestCases(ctx, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("listing test cases of project %d: %w", projectID, err)
+	}
+	links, err := s.store.Links(ctx, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("listing links of project %d: %w", projectID, err)
+	}
+	runs, steps, err := s.runSummaries(ctx, projectID, func(TestRun) bool { return true })
+	if err != nil {
+		return nil, err
+	}
+
+	latest := make(map[int64]RunSummary)
 	for _, run := range runs {
-		if run.IsLatest && run.Status == TestFailed && !run.TestCase.IsArchived() {
-			failedRun[run.TestCaseID] = run
+		if run.IsLatest {
+			latest[run.TestCaseID] = run
 		}
 	}
-
-	out := make([]AttentionItem, 0)
-	for _, item := range items {
-		if item.IsArchived() || item.Status != RequirementFailed {
+	// Cases come ordered by code, so each requirement gets its tests in order.
+	linked := make(map[int64][]TestCase)
+	for _, tc := range cases {
+		if tc.IsArchived() {
 			continue
 		}
-		var found AttentionItem
 		for _, link := range links {
-			run, ok := failedRun[link.TestCaseID]
-			if link.RequirementID != item.ID || !ok {
-				continue
-			}
-			if found.Run.ID == 0 || run.StartedAt.After(found.Run.StartedAt) {
-				found = AttentionItem{Project: project, Requirement: item.Requirement, Run: run}
+			if link.TestCaseID == tc.ID {
+				linked[link.RequirementID] = append(linked[link.RequirementID], tc)
 			}
 		}
-		if found.Run.ID == 0 {
-			continue
-		}
-		for _, step := range steps[found.Run.ID] {
-			if step.Outcome == StepFailed {
-				found.FailedStep = step
-				break
-			}
-		}
-		out = append(out, found)
 	}
-	return out
+
+	for _, requirement := range open {
+		step := blockingTest(linked[requirement.ID], latest)
+		step.Requirement = requirement
+		if step.Kind == NextFixFailure {
+			step.FailedStep = firstFailedStep(steps[step.Run.ID])
+		}
+		next = append(next, step)
+	}
+	slices.SortStableFunc(next, func(a, b NextStep) int {
+		return cmp.Or(
+			compareFirst(a.Kind == NextFixFailure, b.Kind == NextFixFailure),
+			cmp.Compare(b.Requirement.Priority, a.Requirement.Priority),
+		)
+	})
+	return next, nil
+}
+
+// blockingTest picks the test that keeps a requirement from being verified:
+// the most recent failure, or else the first test without a complete result.
+func blockingTest(tests []TestCase, latest map[int64]RunSummary) NextStep {
+	step := NextStep{Kind: NextWriteTest}
+	for _, tc := range tests {
+		run, hasRun := latest[tc.ID]
+		isPassed := hasRun && run.Status == TestPassed
+		switch {
+		case hasRun && run.Status == TestFailed:
+			if step.Kind != NextFixFailure || run.StartedAt.After(step.Run.StartedAt) {
+				step = NextStep{Kind: NextFixFailure, TestCase: tc, Run: run}
+			}
+		case isPassed || step.Kind != NextWriteTest:
+			// Already explained by another test, or not what blocks it.
+		case hasRun:
+			step = NextStep{Kind: NextFinishRun, TestCase: tc, Run: run}
+		default:
+			step = NextStep{Kind: NextRunTest, TestCase: tc}
+		}
+	}
+	return step
+}
+
+func firstFailedStep(steps []RunStep) RunStep {
+	i := slices.IndexFunc(steps, func(step RunStep) bool { return step.Outcome == StepFailed })
+	if i < 0 {
+		return RunStep{}
+	}
+	return steps[i]
+}
+
+// urgency orders projects: failed, then open, then verified.
+func urgency(c StatusCounts) int {
+	switch c.Worst() {
+	case RequirementFailed:
+		return 0
+	case RequirementVerified:
+		return 2
+	default:
+		return 1
+	}
+}
+
+// compareFirst orders the one that is true first.
+func compareFirst(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return -1
+	default:
+		return 1
+	}
 }

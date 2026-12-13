@@ -1,24 +1,76 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
-  <div class="container layout-aside">
-    <div class="stack">
-      <article class="panel">
-        <p class="eyebrow-code">{{.Sprint.Code}}</p>
-        <h2 class="panel-title">{{.Sprint.Name}}</h2>
+<section class="page-body">
+  <div class="container stack">
+      <article class="sheet">
+        <h1 class="item-title">{{.Sprint.Name}}</h1>
         <p class="badge-row">
+          <span class="code">{{.Sprint.Code}}</span>
           <span class="sprint-state sprint-{{.Sprint.State.Code}}">{{.T.Tracker.SprintStateName .Sprint.State.Code}}</span>
+          {{with .Sprint.StartedAt}}<span class="meta-line">{{$.T.Tracker.StartedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .}}</time></span>{{end}}
+          {{with .Sprint.ClosedAt}}<span class="meta-line">{{$.T.Tracker.ClosedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .}}</time></span>{{end}}
         </p>
-        <h3 class="form-title">{{.T.Tracker.GoalLabel}}</h3>
-        {{with .Sprint.Goal}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoGoal}}</p>{{end}}
-        {{with .Sprint.StartedAt}}<p class="meta-line">{{$.T.Tracker.StartedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .}}</time></p>{{end}}
-        {{with .Sprint.ClosedAt}}<p class="meta-line">{{$.T.Tracker.ClosedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .}}</time></p>{{end}}
-        <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/board">{{.T.Tracker.OpenBoard}} →</a></p>
         {{with .Form.Error "state" "state"}}<p class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.}}</span></p>{{end}}
+        {{$isPlanned := eq .Sprint.State.Code "planned"}}
+        <div class="actions">
+        {{if and .CanChange $isPlanned}}
+        <form method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/start">
+          <button class="btn btn-sm" type="submit">{{template "icon" "play"}}<span>{{.T.Tracker.StartSprint}}</span></button>
+        </form>
+        {{end}}
+        <a class="btn btn-sm{{if and .CanChange $isPlanned}} btn-quiet{{end}}" href="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/board">{{template "icon" "panel"}}<span>{{.T.Tracker.OpenBoard}}</span></a>
+        {{if .CanChange}}
+        <details name="item-actions"{{if .Form.Failed "sprint"}} open{{end}}>
+          <summary class="btn btn-quiet btn-sm">{{template "icon" "edit"}}<span>{{.T.Tracker.EditSprint}}</span></summary>
+          <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}">
+            {{template "sprint-fields" .}}
+            <div class="form-actions">
+              <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+            </div>
+          </form>
+        </details>
+        {{if not $isPlanned}}
+        <details name="item-actions">
+          <summary class="btn btn-quiet btn-sm">{{template "icon" "lock"}}<span>{{.T.Tracker.CloseSprint}}</span></summary>
+          <form class="confirm" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/close">
+            <p>{{.T.Tracker.CloseSprintHint}}</p>
+            <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ConfirmCloseSprint}}</button>
+          </form>
+        </details>
+        {{end}}
+        {{end}}
+        </div>
+        {{if eq .Sprint.State.Code "closed"}}<p class="empty-note">{{.T.Tracker.ClosedSprintNote}}</p>{{end}}
+        <h2 class="form-title">{{.T.Tracker.GoalLabel}}</h2>
+        {{with .Sprint.Goal}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoGoal}}</p>{{end}}
       </article>
 
-      <section class="panel" aria-labelledby="scope-title">
-        <h2 id="scope-title" class="panel-title">{{.T.Tracker.SprintScopeHeading}}</h2>
+      <section class="sheet" aria-labelledby="scope-title">
+        <div class="actions page-head">
+          <h2 id="scope-title" class="section-title page-head-text">{{.T.Tracker.SprintScopeHeading}}</h2>
+          {{if .CanChange}}
+          <details{{if or (.Form.Failed "scope") (not .Sprint.Requirements)}} open{{end}}>
+            <summary class="btn btn-quiet btn-sm">{{template "icon" "plus"}}<span>{{.T.Tracker.AddToSprint}}</span></summary>
+            {{if .Candidates}}
+            <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/requirements">
+          <div class="field">
+            <label for="scope-requirement">{{.T.Tracker.RequirementLabel}}</label>
+            <select id="scope-requirement" name="requirement" required
+              {{with .Form.Error "scope" "requirement"}}aria-invalid="true" aria-describedby="scope-requirement-error"{{end}}>
+              {{range .Candidates}}<option value="{{.ID}}">{{.Code}} {{.Title}}</option>{{end}}
+            </select>
+            {{with .Form.Error "scope" "requirement"}}<div id="scope-requirement-error" class="field-error" role="alert">{{.}}</div>{{end}}
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-sm" type="submit">{{.T.Tracker.AddToSprintButton}}</button>
+          </div>
+            </form>
+            {{else}}
+            <p class="empty-note action-body">{{.T.Tracker.NoSprintCandidates}}</p>
+            {{end}}
+          </details>
+          {{end}}
+        </div>
         {{if .Sprint.Requirements}}
         <div class="table-wrap">
           <table class="data-table">
@@ -54,47 +106,7 @@
         <p class="empty-note">{{.T.Tracker.NoSprintRequirements}}</p>
         {{end}}
 
-        {{if .CanChange}}
-        <form class="form-split form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/requirements">
-          <h3 class="form-title">{{.T.Tracker.AddToSprint}}</h3>
-          {{if .Candidates}}
-          <div class="field">
-            <label for="scope-requirement">{{.T.Tracker.RequirementLabel}}</label>
-            <select id="scope-requirement" name="requirement" required
-              {{with .Form.Error "scope" "requirement"}}aria-invalid="true" aria-describedby="scope-requirement-error"{{end}}>
-              {{range .Candidates}}<option value="{{.ID}}">{{.Code}} {{.Title}}</option>{{end}}
-            </select>
-            {{with .Form.Error "scope" "requirement"}}<div id="scope-requirement-error" class="field-error" role="alert">{{.}}</div>{{end}}
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-sm" type="submit">{{.T.Tracker.AddToSprintButton}}</button>
-          </div>
-          {{else}}
-          <p class="empty-note">{{.T.Tracker.NoSprintCandidates}}</p>
-          {{end}}
-        </form>
-        {{end}}
       </section>
-    </div>
-
-    {{if .Can.ManageSprints}}
-    <aside class="panel panel-muted">
-      {{if .CanChange}}
-      <h2 class="panel-title">{{.T.Tracker.EditSprint}}</h2>
-      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}">
-        {{template "sprint-fields" .}}
-        <div class="form-actions">
-          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
-        </div>
-      </form>
-      <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints/{{.Sprint.ID}}/{{if eq .Sprint.State.Code "planned"}}start{{else}}close{{end}}">
-        <button class="btn btn-sm" type="submit">{{if eq .Sprint.State.Code "planned"}}{{.T.Tracker.StartSprint}}{{else}}{{.T.Tracker.CloseSprint}}{{end}}</button>
-      </form>
-      {{else}}
-      <p class="empty-note">{{.T.Tracker.ClosedSprintNote}}</p>
-      {{end}}
-    </aside>
-    {{end}}
   </div>
 </section>
 {{end}}

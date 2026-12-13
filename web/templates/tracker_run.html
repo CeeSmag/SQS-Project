@@ -1,20 +1,18 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
+<section class="page-body">
   <div class="container">
-    <article class="panel">
-      <p class="eyebrow-code">
-        <a href="/tracker/projects/{{.Project.ID}}/tests/{{.Run.TestCase.ID}}">{{.Run.TestCase.Code}} {{.Run.TestCase.Title}}</a> · {{.T.Tracker.RunLabel}} #{{.Run.Seq}}
-      </p>
-      <h2 class="panel-title">{{.Run.Code}}</h2>
+    <article class="sheet">
+      <h1 class="item-title">{{.Run.TestCase.Title}}</h1>
       <p class="badge-row">
+        <span class="code">{{.Run.Code}}</span>
         <span class="test-status test-{{.Run.Status.Code}}">{{.T.Tracker.TestStatusName .Run.Status.Code}}</span>
         {{if .Run.IsLatest}}<span class="tag">{{.T.Tracker.LatestRun}}</span>{{end}}
       </p>
       <p class="meta-line">
-        {{.T.Tracker.ColStartedBy}}: {{or (index .Names .Run.StartedBy) .Run.StartedBy}} ·
-        <time datetime="{{.Run.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .Run.StartedAt}}</time> ·
-        <span class="run-counts">{{.Run.Passed}} {{.T.Tracker.PassedCount}} · {{.Run.Failed}} {{.T.Tracker.FailedCount}} · {{.Run.NotRun}} {{.T.Tracker.NotRunCount}}</span>
+        {{.T.Tracker.ColStartedBy}}: {{or (index .Names .Run.StartedBy) .Run.StartedBy}},
+        <time datetime="{{.Run.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .Run.StartedAt}}</time>.
+        <span class="run-counts">{{.Run.Passed}} {{.T.Tracker.PassedCount}}, {{.Run.Failed}} {{.T.Tracker.FailedCount}}, {{.Run.NotRun}} {{.T.Tracker.NotRunCount}}</span>
       </p>
       {{if not .Run.IsLatest}}
       <p class="alert alert-warn" role="status">{{template "icon" "info"}}<span>{{.T.Tracker.SupersededNote}}</span></p>
@@ -32,7 +30,7 @@
             {{with .Expected}}<p class="step-expected"><strong>{{$.T.Tracker.ExpectedLabel}}:</strong> {{.}}</p>{{end}}
             <p class="badge-row">
               <span class="test-status test-{{.Outcome.Code}}">{{$.T.Tracker.OutcomeName .Outcome.Code}}</span>
-              {{if .UpdatedAt}}<span class="meta-line">{{$.T.Tracker.RecordedBy}}: {{or (index $.Names .UpdatedBy) .UpdatedBy}} · <time datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .UpdatedAt}}</time></span>{{end}}
+              {{if .UpdatedAt}}<span class="meta-line">{{$.T.Tracker.RecordedBy}}: {{or (index $.Names .UpdatedBy) .UpdatedBy}}, <time datetime="{{.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .UpdatedAt}}</time></span>{{end}}
             </p>
             {{with .Note}}<p class="step-note"><strong>{{$.T.Tracker.NoteLabel}}:</strong> {{.}}</p>{{end}}
             {{if $.CanRecord}}
@@ -63,7 +61,7 @@
         </li>
         {{end}}
       </ol>
-      <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/tests/{{.Run.TestCase.ID}}">← {{.T.Tracker.BackToTest}}</a></p>
+      <p class="run-foot"><a class="btn btn-quiet btn-sm" href="/tracker/projects/{{.Project.ID}}/tests/{{.Run.TestCase.ID}}">{{template "icon" "back"}}<span>{{.T.Tracker.BackToTest}}</span></a></p>
     </article>
   </div>
 </section>

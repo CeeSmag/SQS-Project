@@ -1,0 +1,90 @@
+{{define "content"}}
+{{template "project-header" .}}
+{{$canManage := and .Can.ManageProject (not .Project.IsArchived)}}
+<section class="page-body">
+  <div class="container">
+    <div class="actions page-head">
+      <div class="page-head-text">
+        <h1 class="page-title">{{.T.Tracker.TabMembers}}</h1>
+        <p class="page-lead">{{.Lead}}</p>
+      </div>
+      {{if $canManage}}
+      <details{{if or .WantsNew (.Form.Failed "member")}} open{{end}}>
+        <summary class="btn btn-sm">{{.T.Tracker.AddMember}}</summary>
+        <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/members">
+          <div class="field">
+            <label for="member-user">{{.T.Tracker.MemberLabel}}</label>
+            <input id="member-user" name="user" type="text" maxlength="320" required value="{{.Form.Value "member" "user"}}"
+              aria-describedby="member-user-hint{{with .Form.Error "member" "user"}} member-user-error{{end}}"
+              {{with .Form.Error "member" "user"}}aria-invalid="true"{{end}}>
+            <div id="member-user-hint" class="field-hint">{{.T.Tracker.MemberHint}}</div>
+            {{with .Form.Error "member" "user"}}<div id="member-user-error" class="field-error" role="alert">{{.}}</div>{{end}}
+          </div>
+          <div class="field">
+            <label for="member-role">{{.T.Tracker.RoleLabel}}</label>
+            <select id="member-role" name="role">
+              {{range .RoleCodes}}<option value="{{.}}"{{if eq . ($.Form.Value "member" "role")}} selected{{end}}>{{$.T.Tracker.RoleName .}}</option>{{end}}
+            </select>
+            {{with .Form.Error "member" "role"}}<div class="field-error" role="alert">{{.}}</div>{{end}}
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.AddMemberButton}}</span></button>
+          </div>
+        </form>
+      </details>
+      {{end}}
+    </div>
+    {{with .Form.Error "members" "role"}}<p class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.}}</span></p>{{end}}
+
+    {{range .Groups}}
+    {{$group := .}}
+    <section class="role-group" aria-labelledby="group-{{.RoleCode}}">
+      <div>
+        <h2 id="group-{{.RoleCode}}" class="role-title">{{$.T.Tracker.RoleName .RoleCode}}</h2>
+        <p class="role-about">{{$.T.Tracker.RoleDescription .RoleCode}}</p>
+      </div>
+      {{if .Members}}
+      <ul class="role-members" role="list">
+        {{range .Members}}
+        <li class="member">
+          <div class="person">
+            <span class="initials initials-{{.RoleCode}}" aria-hidden="true">{{.Initials}}</span>
+            <span class="person-text">
+              <span class="person-name">{{.Name}}{{if .IsYou}} {{$.T.Dashboard.You}}{{end}}</span>
+              {{with .Email}}<span class="person-note">{{.}}</span>{{end}}
+            </span>
+          </div>
+          {{if $canManage}}
+          {{if $group.IsLocked}}
+          <p class="member-note">{{$.T.Tracker.OnlyManagerNote}}</p>
+          {{else}}
+          <form class="inline-form" method="POST" action="/tracker/projects/{{$.Project.ID}}/members/role">
+            <input type="hidden" name="user_key" value="{{.Key}}">
+            <label class="visually-hidden" for="role-{{.Key}}">{{$.T.Tracker.RoleLabel}}: {{.Name}}</label>
+            <select id="role-{{.Key}}" name="role">
+              {{$current := .RoleCode}}
+              {{range $.RoleCodes}}<option value="{{.}}"{{if eq . $current}} selected{{end}}>{{$.T.Tracker.RoleName .}}</option>{{end}}
+            </select>
+            <button class="btn btn-sm" type="submit" data-when-changed>{{$.T.Tracker.SaveButton}}</button>
+          </form>
+          <details class="member-remove" name="member-remove">
+            <summary aria-label="{{$.T.Tracker.RemoveButton}}: {{.Name}}">{{$.T.Tracker.RemoveButton}}</summary>
+            <form class="confirm" method="POST" action="/tracker/projects/{{$.Project.ID}}/members/remove">
+              <input type="hidden" name="user_key" value="{{.Key}}">
+              <p>{{$.T.Tracker.RemoveMemberHint}}</p>
+              <button class="btn btn-danger btn-sm" type="submit">{{$.T.Tracker.ConfirmRemove}}</button>
+            </form>
+          </details>
+          {{end}}
+          {{end}}
+        </li>
+        {{end}}
+      </ul>
+      {{else}}
+      <p class="empty-note">{{$.T.Tracker.NoMembersInRole}}</p>
+      {{end}}
+    </section>
+    {{end}}
+  </div>
+</section>
+{{end}}

@@ -139,7 +139,19 @@ func TestHandler_TrackerHome(t *testing.T) {
 		env := newTrackerEnv(t, nil)
 
 		rec := env.get("", "/tracker?lang=en")
-		assertResponse(t, rec, http.StatusOK, "", "You have no projects yet", `action="/tracker/projects"`, `aria-current="page">`, `<span class="side-text">Projects</span>`)
+		assertResponse(t, rec, http.StatusOK, "", "You have no projects yet", `action="/tracker/projects"`, `href="/tracker" aria-current="page"><span class="side-text">All projects</span>`)
+	})
+
+	t.Run("new project link opens the form", func(t *testing.T) {
+		t.Parallel()
+		env := newTrackerEnv(t, headerAuth{})
+		env.seedProject()
+
+		const openForm = "<details open>"
+		assertResponse(t, env.get(userPM, "/tracker?new=1"), http.StatusOK, "", openForm)
+		if strings.Contains(env.get(userPM, "/tracker").Body.String(), openForm) {
+			t.Error("the form is open without being asked for")
+		}
 	})
 
 	t.Run("lists the user's projects with role", func(t *testing.T) {
@@ -250,17 +262,19 @@ func TestHandler_TrackerProject(t *testing.T) {
 		denyBody   []string
 	}{
 		{
-			name:       "manager sees role, members and settings",
+			name:       "manager sees status, members and the epic form",
 			user:       userPM,
 			target:     "/tracker/projects/1?lang=en",
 			wantStatus: http.StatusOK,
 			wantBody: []string{
 				"&lt;b&gt;Tracker&lt;/b&gt;",
-				"Your role: Project Manager",
-				"carol@example.edu",
-				`action="/tracker/projects/1/members"`,
+				"Your role: </span>Project Manager",
+				"Not started: no requirements yet",
+				"3 members",
+				"Ada (you)",
+				"Manage members",
 				`action="/tracker/projects/1/epics"`,
-				`id="settings"`,
+				`href="/tracker/projects/1/settings"`,
 			},
 		},
 		{
@@ -268,8 +282,8 @@ func TestHandler_TrackerProject(t *testing.T) {
 			user:       userQA,
 			target:     "/tracker/projects/1?lang=en",
 			wantStatus: http.StatusOK,
-			wantBody:   []string{"Your role: QA Analyst", "No epics yet"},
-			denyBody:   []string{`action="/tracker/projects/1/members"`, `action="/tracker/projects/1/epics"`, `id="settings"`},
+			wantBody:   []string{"Your role: </span>QA Analyst", "No epics yet", "See members and roles"},
+			denyBody:   []string{`action="/tracker/projects/1/epics"`, `href="/tracker/projects/1/settings"`},
 		},
 		{name: "outsider gets 404", user: userOutside, target: "/tracker/projects/1", wantStatus: http.StatusNotFound},
 		{name: "missing project gets 404", user: userPM, target: "/tracker/projects/99", wantStatus: http.StatusNotFound},
@@ -307,6 +321,77 @@ func TestHandler_TrackerProject(t *testing.T) {
 	})
 }
 
+// TestHandler_TrackerProjectNextSteps follows one requirement from "no test"
+// to "run it" and checks that only the roles that can act get the button.
+func TestHandler_TrackerProjectNextSteps(t *testing.T) {
+	t.Parallel()
+	env := newTrackerEnv(t, headerAuth{})
+	project := env.seedProject()
+	env.seedRequirements(project.ID)
+	const page = "/tracker/projects/1?lang=en"
+
+	const writeTest = `href="/tracker/projects/1/tests?new=1&amp;requirement=1"`
+	assertResponse(t, env.get(userQA, page), http.StatusOK, "", "Has no test case yet", writeTest)
+	if strings.Contains(env.get(userAnalyst, page).Body.String(), writeTest) {
+		t.Error("an analyst is offered a test they may not write")
+	}
+
+	ctx, qa := t.Context(), tracker.Actor{UserKey: userQA}
+	tc, err := env.svc.CreateTestCase(ctx, qa, project.ID, tracker.TestCaseInput{Title: "Valid login", RequirementIDs: []int64{1}})
+	env.must(err)
+	assertResponse(t, env.get(userQA, page), http.StatusOK, "", "Test not run yet: TC-01 Valid login", `href="/tracker/projects/1/tests/1"`)
+
+	env.must(env.svc.AddStep(ctx, qa, project.ID, tc.ID, tracker.StepInput{Action: "Sign in"}))
+	run, err := env.svc.StartRun(ctx, qa, project.ID, tc.ID)
+	env.must(err)
+	assertResponse(t, env.get(userQA, page), http.StatusOK, "", "Test run not finished: TC-01 #1 Valid login", `href="/tracker/projects/1/runs/1"`)
+
+	env.must(env.svc.RecordStepResult(ctx, qa, project.ID, run.ID, 1, tracker.StepResult{Outcome: tracker.StepFailed}))
+	assertResponse(t, env.get(userAnalyst, page), http.StatusOK, "", "Failed at step 1: Sign in", "See the run")
+}
+
+func TestHandler_TrackerSettings(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		user       string
+		wantStatus int
+		wantBody   []string
+	}{
+		{
+			name:       "manager edits and archives",
+			user:       userPM,
+			wantStatus: http.StatusOK,
+			wantBody:   []string{"Project settings", `value="&lt;b&gt;Tracker&lt;/b&gt;"`, `action="/tracker/projects/1/archive"`},
+		},
+		{name: "qa gets 403", user: userQA, wantStatus: http.StatusForbidden},
+		{name: "outsider gets 404", user: userOutside, wantStatus: http.StatusNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			env := newTrackerEnv(t, headerAuth{})
+			env.seedProject()
+
+			assertResponse(t, env.get(tt.user, "/tracker/projects/1/settings?lang=en"), tt.wantStatus, "", tt.wantBody...)
+		})
+	}
+
+	t.Run("an archived project can only be restored", func(t *testing.T) {
+		t.Parallel()
+		env := newTrackerEnv(t, headerAuth{})
+		env.seedProject()
+		env.must(env.svc.SetProjectArchived(t.Context(), tracker.Actor{UserKey: userPM}, 1, true))
+
+		rec := env.get(userPM, "/tracker/projects/1/settings?lang=en")
+		assertResponse(t, rec, http.StatusOK, "", `action="/tracker/projects/1/restore"`)
+		if strings.Contains(rec.Body.String(), `id="settings-name"`) {
+			t.Error("an archived project still offers the edit form")
+		}
+	})
+}
+
 func TestHandler_TrackerUpdateProject(t *testing.T) {
 	t.Parallel()
 
@@ -323,7 +408,7 @@ func TestHandler_TrackerUpdateProject(t *testing.T) {
 			user:         userPM,
 			form:         url.Values{"name": {"Renamed"}, "description": {"New"}},
 			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/tracker/projects/1#settings",
+			wantLocation: "/tracker/projects/1/settings",
 		},
 		{
 			name:       "empty name shows the error in settings",
@@ -365,32 +450,30 @@ func TestHandler_TrackerArchiveProject(t *testing.T) {
 	}
 }
 
-func TestHandler_TrackerAddMember(t *testing.T) {
+func TestHandler_TrackerErrorPage(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
-		name         string
-		user         string
-		form         url.Values
-		wantStatus   int
-		wantLocation string
-		wantBody     string
+		name       string
+		method     string
+		path       string
+		wantStatus int
+		wantBody   []string
 	}{
 		{
-			name:         "manager adds by email",
-			user:         userPM,
-			form:         url.Values{"user": {"EVE@example.edu"}, "role": {"qa"}},
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/tracker/projects/1#members",
+			name:       "missing record leads back to the project list",
+			method:     http.MethodGet,
+			path:       "/requirements/99",
+			wantStatus: http.StatusNotFound,
+			wantBody:   []string{"Not found, or you do not have access.", `href="/tracker"`, "Back to projects"},
 		},
 		{
-			name:       "unknown user is explained",
-			user:       userPM,
-			form:       url.Values{"user": {"nobody@example.edu"}, "role": {"qa"}},
-			wantStatus: http.StatusUnprocessableEntity,
-			wantBody:   "No such user. They must sign in once first.",
+			name:       "forbidden action leads back to the project",
+			method:     http.MethodPost,
+			path:       "/archive",
+			wantStatus: http.StatusForbidden,
+			wantBody:   []string{"Your role does not allow this action.", `href="/tracker/projects/1"`, "Back to the project"},
 		},
-		{name: "qa gets 403", user: userQA, form: url.Values{"user": {userOutside}, "role": {"qa"}}, wantStatus: http.StatusForbidden},
 	}
 
 	for _, tt := range tests {
@@ -399,61 +482,36 @@ func TestHandler_TrackerAddMember(t *testing.T) {
 			env := newTrackerEnv(t, headerAuth{})
 			env.seedProject()
 
-			assertResponse(t, env.post(tt.user, "/tracker/projects/1/members?lang=en", tt.form), tt.wantStatus, tt.wantLocation, tt.wantBody)
-			if tt.wantStatus == http.StatusSeeOther {
-				assertResponse(t, env.get(userOutside, "/tracker/projects/1?lang=en"), http.StatusOK, "", "Your role: QA Analyst")
+			rec := env.do(tt.method, userQA, "/tracker/projects/1"+tt.path+"?lang=en", strings.NewReader(""))
+			assertResponse(t, rec, tt.wantStatus, "", tt.wantBody...)
+			if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+				t.Errorf("Content-Type = %q, want an html page", got)
 			}
 		})
 	}
 }
 
-func TestHandler_TrackerChangeMember(t *testing.T) {
+// TestHandler_TrackerItemNavigation checks that a record page says where it
+// is: its own title as the heading, a breadcrumb through its list, and its
+// project highlighted in the sidebar.
+func TestHandler_TrackerItemNavigation(t *testing.T) {
 	t.Parallel()
+	env := newTrackerEnv(t, headerAuth{})
+	project := env.seedProject()
+	env.seedRequirements(project.ID)
 
-	tests := []struct {
-		name         string
-		target       string
-		form         url.Values
-		wantStatus   int
-		wantLocation string
-		wantBody     string
-	}{
-		{
-			name:         "role change",
-			target:       "/tracker/projects/1/members/role",
-			form:         url.Values{"user_key": {userQA}, "role": {"analyst"}},
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/tracker/projects/1#members",
-		},
-		{
-			name:         "removal",
-			target:       "/tracker/projects/1/members/remove",
-			form:         url.Values{"user_key": {userQA}},
-			wantStatus:   http.StatusSeeOther,
-			wantLocation: "/tracker/projects/1#members",
-		},
-		{
-			name:       "last manager stays",
-			target:     "/tracker/projects/1/members/remove?lang=en",
-			form:       url.Values{"user_key": {userPM}},
-			wantStatus: http.StatusUnprocessableEntity,
-			wantBody:   "last manager",
-		},
-		{
-			name:       "non-member gets 404",
-			target:     "/tracker/projects/1/members/remove",
-			form:       url.Values{"user_key": {userOutside}},
-			wantStatus: http.StatusNotFound,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			env := newTrackerEnv(t, headerAuth{})
-			env.seedProject()
-
-			assertResponse(t, env.post(userPM, tt.target, tt.form), tt.wantStatus, tt.wantLocation, tt.wantBody)
-		})
+	rec := env.get(userPM, "/tracker/projects/1/requirements/1?lang=en")
+	assertResponse(
+		t,
+		rec,
+		http.StatusOK,
+		"",
+		`<h1 class="item-title">Sign in</h1>`,
+		`<li><a href="/tracker/projects/1/requirements">Requirements</a></li>`,
+		`<span aria-current="page">REQ-01</span>`,
+		`href="/tracker/projects/1" aria-current="true"`,
+	)
+	if got := strings.Count(rec.Body.String(), "<h1"); got != 1 {
+		t.Errorf("page has %d h1 headings, want 1", got)
 	}
 }

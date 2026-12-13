@@ -1,0 +1,51 @@
+{{define "content"}}
+{{template "project-header" .}}
+<section class="page-body">
+  <div class="container">
+    <div class="page-head">
+      <h1 class="page-title">{{.T.Tracker.SettingsHeading}}</h1>
+    </div>
+
+    {{if .Project.IsArchived}}
+    <form method="POST" action="/tracker/projects/{{.Project.ID}}/restore">
+      <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
+    </form>
+    {{else}}
+    <section class="role-group" aria-labelledby="settings-info">
+      <h2 id="settings-info" class="role-title">{{.T.Tracker.ProjectInfoHeading}}</h2>
+      <form class="form-grid settings-form" method="POST" action="/tracker/projects/{{.Project.ID}}">
+          <div class="field">
+            <label for="settings-name">{{.T.Tracker.NameLabel}}</label>
+            <input id="settings-name" name="name" type="text" maxlength="120" required value="{{.Form.Value "settings" "name"}}"
+              {{with .Form.Error "settings" "name"}}aria-invalid="true" aria-describedby="settings-name-error"{{end}}>
+            {{with .Form.Error "settings" "name"}}<div id="settings-name-error" class="field-error" role="alert">{{.}}</div>{{end}}
+          </div>
+          <div class="field">
+            <label for="settings-description">{{.T.Tracker.DescriptionLabel}}</label>
+            <textarea id="settings-description" name="description" rows="3" maxlength="2000"
+              {{with .Form.Error "settings" "description"}}aria-invalid="true" aria-describedby="settings-description-error"{{end}}>{{.Form.Value "settings" "description"}}</textarea>
+            {{with .Form.Error "settings" "description"}}<div id="settings-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
+          </div>
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{.T.Tracker.SaveButton}}</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="role-group" aria-labelledby="settings-archive">
+      <div>
+        <h2 id="settings-archive" class="role-title">{{.T.Tracker.ArchiveProject}}</h2>
+        <p class="role-about">{{.T.Tracker.ArchiveProjectHint}}</p>
+      </div>
+      <details>
+        <summary class="btn btn-quiet btn-sm">{{.T.Tracker.ArchiveButton}}</summary>
+        <form class="confirm" method="POST" action="/tracker/projects/{{.Project.ID}}/archive">
+          <p>{{.T.Tracker.ArchiveProjectHint}}</p>
+          <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ConfirmArchive}}</button>
+        </form>
+      </details>
+    </section>
+    {{end}}
+  </div>
+</section>
+{{end}}

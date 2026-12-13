@@ -81,7 +81,7 @@ func TestHandler_TrackerCreateEpic(t *testing.T) {
 
 			rec := env.post(tt.user, "/tracker/projects/1/epics?lang=en", tt.form)
 			assertResponse(t, rec, tt.wantStatus, tt.wantLocation, tt.wantBody)
-			if tt.wantStatus == http.StatusUnprocessableEntity && !strings.Contains(rec.Body.String(), `class="disclosure" open`) {
+			if tt.wantStatus == http.StatusUnprocessableEntity && !strings.Contains(rec.Body.String(), "<details open>") {
 				t.Error("failed epic form is not expanded")
 			}
 		})

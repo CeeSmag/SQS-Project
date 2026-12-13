@@ -117,7 +117,7 @@ func TestHandler_trackerDemoPath(t *testing.T) {
 		wantLocation string
 	}{
 		{userPM, "/tracker/projects", url.Values{"name": {"Demo"}}, "/tracker/projects/2"},
-		{userPM, "/tracker/projects/2/members", url.Values{"user": {"carol@example.edu"}, "role": {"qa"}}, "/tracker/projects/2#members"},
+		{userPM, "/tracker/projects/2/members", url.Values{"user": {"carol@example.edu"}, "role": {"qa"}}, "/tracker/projects/2/members"},
 		{userPM, "/tracker/projects/2/epics", url.Values{"title": {"Login"}, "priority": {"high"}}, "/tracker/projects/2/epics/1"},
 		{userPM, "/tracker/projects/2/requirements", url.Values{"epic": {"1"}, "title": {"Sign in"}, "priority": {"high"}},
 			"/tracker/projects/2/requirements/1"},

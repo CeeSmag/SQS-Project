@@ -5,7 +5,6 @@ package i18n
 // stays in one place.
 type TrackerText struct {
 	Title           string
-	Subtitle        string
 	ProjectsHeading string
 	NoProjects      string
 	NewProject      string
@@ -25,6 +24,8 @@ type TrackerText struct {
 	TabTests            string
 	TabSprints          string
 	TabBoard            string
+	TabMembers          string
+	TabSettings         string
 	Archived            string
 	ArchivedProjectNote string
 	SaveButton          string
@@ -67,6 +68,7 @@ type TrackerText struct {
 	CreateEpicButton     string
 	EditEpic             string
 	NoRequirementsInEpic string
+	NoRequirementsYet    string
 	OpenRequirements     string
 
 	// Requirements.
@@ -187,6 +189,40 @@ type TrackerText struct {
 	SprintStateNames map[string]string
 	OutcomeNames     map[string]string
 
+	// Notices confirm a successful form post, keyed by notice code.
+	Notices     map[string]string
+	NoticeClose string
+
+	// Confirmations of archiving and removing.
+	ArchiveItemHint    string
+	ConfirmArchive     string
+	RemoveMemberHint   string
+	ConfirmRemove      string
+	DeleteStepHint     string
+	ConfirmDeleteStep  string
+	CloseSprintHint    string
+	ConfirmCloseSprint string
+
+	// Members page. The leads take the number of members and the project's
+	// name; RoleDescriptions say what each role does, keyed by role code.
+	MembersLead        string
+	MembersLeadOne     string
+	RoleDescriptions   map[string]string
+	NoMembersInRole    string
+	OnlyManagerNote    string
+	ArchiveProject     string
+	ProjectInfoHeading string
+
+	// Project overview.
+	DetailsHeading string
+	GuideHeading   string
+	GuideSteps     []string
+
+	// Error page.
+	ErrorTitle     string
+	BackToProject  string
+	BackToProjects string
+
 	// Errors.
 	ErrRequired     string
 	ErrTooLong      string
@@ -208,6 +244,11 @@ type TrackerText struct {
 	StorePostgres   string
 	StoreMemory     string
 	StoreMemoryNote string
+}
+
+// RoleDescription says what a role does, or "" for an unknown code.
+func (t TrackerText) RoleDescription(code string) string {
+	return t.RoleDescriptions[code]
 }
 
 // RoleName returns the localized name of a role code ("pm", "analyst", "qa"),
@@ -256,7 +297,6 @@ func lookup(names map[string]string, code string) string {
 func turkishTracker() TrackerText {
 	return TrackerText{
 		Title:           "Projeler",
-		Subtitle:        "Projeleri, gereksinimleri, test senaryolarını ve sprintleri tek yerden izleyin.",
 		ProjectsHeading: "Projelerim",
 		NoProjects:      "Henüz bir projeniz yok. İlk projeyi oluşturun; yönetici rolü size atanır.",
 		NewProject:      "Yeni proje",
@@ -275,6 +315,8 @@ func turkishTracker() TrackerText {
 		TabTests:            "Test senaryoları",
 		TabSprints:          "Sprintler",
 		TabBoard:            "Pano",
+		TabMembers:          "Üyeler",
+		TabSettings:         "Ayarlar",
 		Archived:            "Arşivde",
 		ArchivedProjectNote: "Bu proje arşivlendi; yönetici geri alana kadar salt okunurdur.",
 		SaveButton:          "Kaydet",
@@ -312,6 +354,7 @@ func turkishTracker() TrackerText {
 		NewEpic:              "Yeni epic",
 		CreateEpicButton:     "Epic oluştur",
 		EditEpic:             "Epic'i düzenle",
+		NoRequirementsYet:    "Henüz gereksinim yok",
 		NoRequirementsInEpic: "Bu epic altında henüz gereksinim yok.",
 		OpenRequirements:     "Gereksinim listesinde aç",
 
@@ -452,6 +495,64 @@ func turkishTracker() TrackerText {
 			"failed":  "Kaldı",
 		},
 
+		Notices: map[string]string{
+			"project_created":     "Proje oluşturuldu.",
+			"saved":               "Değişiklikler kaydedildi.",
+			"archived":            "Arşivlendi. İstediğiniz zaman geri alabilirsiniz.",
+			"restored":            "Arşivden çıkarıldı.",
+			"member_added":        "Üye eklendi.",
+			"role_changed":        "Rol değiştirildi.",
+			"member_removed":      "Üye projeden çıkarıldı.",
+			"epic_created":        "Epic oluşturuldu.",
+			"requirement_created": "Gereksinim oluşturuldu.",
+			"test_created":        "Test senaryosu oluşturuldu. Şimdi adımlarını ekleyin.",
+			"test_copied":         "Test senaryosu kopyalandı.",
+			"step_added":          "Adım eklendi. Sıradaki adımı yazabilirsiniz.",
+			"step_removed":        "Adım silindi.",
+			"run_started":         "Çalıştırma başladı. Her adımın sonucunu kaydedin.",
+			"result_saved":        "Sonuç kaydedildi.",
+			"sprint_created":      "Sprint oluşturuldu.",
+			"sprint_started":      "Sprint başladı.",
+			"sprint_closed":       "Sprint kapandı.",
+			"sprint_added":        "Gereksinim sprinte eklendi.",
+			"sprint_removed":      "Gereksinim sprintten çıkarıldı.",
+		},
+		NoticeClose: "Bildirimi kapat",
+
+		ArchiveItemHint:    "Kayıt silinmez; listelerden gizlenir ve geri alınabilir.",
+		ConfirmArchive:     "Evet, arşivle",
+		RemoveMemberHint:   "Bu kişi projeye erişimini kaybeder. Daha sonra yeniden eklenebilir.",
+		ConfirmRemove:      "Evet, çıkar",
+		DeleteStepHint:     "Bu adım kalıcı olarak silinir. Eski çalıştırmalar değişmez.",
+		ConfirmDeleteStep:  "Evet, adımı sil",
+		CloseSprintHint:    "Kapanan sprint yeniden açılamaz ve değiştirilemez.",
+		ConfirmCloseSprint: "Evet, sprinti kapat",
+
+		MembersLead:    "%[2]s projesinde %[1]d kişi çalışıyor.",
+		MembersLeadOne: "%[2]s projesinde %[1]d kişi çalışıyor.",
+		RoleDescriptions: map[string]string{
+			"pm":      "Projeyi yürütür: üyeler, epic'ler ve sprintler. Aşağıdaki işlerin hepsini de yapabilir.",
+			"analyst": "Gereksinimleri ve kabul kriterlerini yazar.",
+			"qa":      "Test senaryolarını yazar, çalıştırır ve sonuçları kaydeder.",
+		},
+		NoMembersInRole:    "Bu rolde kimse yok.",
+		OnlyManagerNote:    "Tek yönetici. Rolü değiştirmek için önce başka bir yönetici ekleyin.",
+		ArchiveProject:     "Projeyi arşivle",
+		ProjectInfoHeading: "Ad ve açıklama",
+
+		DetailsHeading: "Ayrıntılar",
+		GuideHeading:   "Nereden başlamalı?",
+		GuideSteps: []string{
+			"Bir epic oluşturun: projenin ana konularından biri.",
+			"Epic altına kabul kriterleriyle birlikte gereksinimler yazın.",
+			"Her gereksinime adımları olan bir test senaryosu bağlayın.",
+			"Gereksinimleri bir sprinte ekleyin, testleri çalıştırın ve panoyu izleyin.",
+		},
+
+		ErrorTitle:     "İşlem tamamlanamadı",
+		BackToProject:  "Projeye dön",
+		BackToProjects: "Projelere dön",
+
 		ErrRequired:     "Bu alan zorunludur.",
 		ErrTooLong:      "Bu alan çok uzun.",
 		ErrInvalid:      "Geçerli bir seçim yapın.",
@@ -477,7 +578,6 @@ func turkishTracker() TrackerText {
 func englishTracker() TrackerText {
 	return TrackerText{
 		Title:           "Projects",
-		Subtitle:        "Track projects, requirements, test cases and sprints in one place.",
 		ProjectsHeading: "My projects",
 		NoProjects:      "You have no projects yet. Create the first one; you become its manager.",
 		NewProject:      "New project",
@@ -496,6 +596,8 @@ func englishTracker() TrackerText {
 		TabTests:            "Test cases",
 		TabSprints:          "Sprints",
 		TabBoard:            "Board",
+		TabMembers:          "Members",
+		TabSettings:         "Settings",
 		Archived:            "Archived",
 		ArchivedProjectNote: "This project is archived and read-only until a manager restores it.",
 		SaveButton:          "Save",
@@ -533,6 +635,7 @@ func englishTracker() TrackerText {
 		NewEpic:              "New epic",
 		CreateEpicButton:     "Create epic",
 		EditEpic:             "Edit epic",
+		NoRequirementsYet:    "No requirements yet",
 		NoRequirementsInEpic: "No requirements under this epic yet.",
 		OpenRequirements:     "Open in the requirement list",
 
@@ -672,6 +775,64 @@ func englishTracker() TrackerText {
 			"passed":  "Passed",
 			"failed":  "Failed",
 		},
+
+		Notices: map[string]string{
+			"project_created":     "Project created.",
+			"saved":               "Changes saved.",
+			"archived":            "Archived. You can restore it at any time.",
+			"restored":            "Restored.",
+			"member_added":        "Member added.",
+			"role_changed":        "Role changed.",
+			"member_removed":      "Member removed from the project.",
+			"epic_created":        "Epic created.",
+			"requirement_created": "Requirement created.",
+			"test_created":        "Test case created. Now add its steps.",
+			"test_copied":         "Test case copied.",
+			"step_added":          "Step added. You can write the next one.",
+			"step_removed":        "Step deleted.",
+			"run_started":         "Run started. Record a result for each step.",
+			"result_saved":        "Result saved.",
+			"sprint_created":      "Sprint created.",
+			"sprint_started":      "Sprint started.",
+			"sprint_closed":       "Sprint closed.",
+			"sprint_added":        "Requirement added to the sprint.",
+			"sprint_removed":      "Requirement removed from the sprint.",
+		},
+		NoticeClose: "Dismiss message",
+
+		ArchiveItemHint:    "Nothing is deleted. It is hidden from lists and can be restored.",
+		ConfirmArchive:     "Yes, archive",
+		RemoveMemberHint:   "This person loses access to the project. They can be added again later.",
+		ConfirmRemove:      "Yes, remove",
+		DeleteStepHint:     "This step is deleted for good. Past runs do not change.",
+		ConfirmDeleteStep:  "Yes, delete step",
+		CloseSprintHint:    "A closed sprint cannot be reopened or changed.",
+		ConfirmCloseSprint: "Yes, close sprint",
+
+		MembersLead:    "%[1]d people work on %[2]s.",
+		MembersLeadOne: "%[1]d person works on %[2]s.",
+		RoleDescriptions: map[string]string{
+			"pm":      "Runs the project: members, epics and sprints. Can also do everything below.",
+			"analyst": "Writes requirements and their acceptance criteria.",
+			"qa":      "Writes test cases, runs them and records the results.",
+		},
+		NoMembersInRole:    "Nobody has this role.",
+		OnlyManagerNote:    "The only manager. Add another one before changing this role.",
+		ArchiveProject:     "Archive the project",
+		ProjectInfoHeading: "Name and description",
+
+		DetailsHeading: "Details",
+		GuideHeading:   "Where to start",
+		GuideSteps: []string{
+			"Create an epic: one of the project's main topics.",
+			"Write requirements under it, with acceptance criteria.",
+			"Link a test case with steps to each requirement.",
+			"Add requirements to a sprint, run the tests and watch the board.",
+		},
+
+		ErrorTitle:     "That did not work",
+		BackToProject:  "Back to the project",
+		BackToProjects: "Back to projects",
 
 		ErrRequired:     "This field is required.",
 		ErrTooLong:      "This field is too long.",

@@ -1,9 +1,9 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
+<section class="page-body">
   <div class="container stack">
     {{if .HasSprint}}
-    <div class="panel board"
+    <div class="board" role="region" aria-label="{{.T.Tracker.BoardHeading}}"
       data-board-src="{{.Source}}"
       data-project-base="/tracker/projects/{{.Project.ID}}"
       data-test-label="{{.T.Tracker.TestCountLabel}}"
@@ -12,9 +12,11 @@
       data-updated-label="{{.T.Tracker.BoardUpdated}}">
       <div class="board-head">
         <div>
-          <p class="eyebrow-code"><a href="/tracker/projects/{{.Project.ID}}/sprints/{{.Board.Sprint.ID}}">{{.Board.Sprint.Code}}</a> · {{.T.Tracker.BoardHeading}}</p>
-          <h2 class="panel-title">{{.Board.Sprint.Name}}</h2>
-          <p class="badge-row"><span class="sprint-state sprint-{{.Board.Sprint.State.Code}}">{{.T.Tracker.SprintStateName .Board.Sprint.State.Code}}</span></p>
+          <h1 class="page-title">{{.T.Tracker.TabBoard}}: {{.Board.Sprint.Name}}</h1>
+          <p class="badge-row">
+            <a class="code" href="/tracker/projects/{{.Project.ID}}/sprints/{{.Board.Sprint.ID}}">{{.Board.Sprint.Code}}</a>
+            <span class="sprint-state sprint-{{.Board.Sprint.State.Code}}">{{.T.Tracker.SprintStateName .Board.Sprint.State.Code}}</span>
+          </p>
         </div>
         <p class="board-live" data-board-status><span class="board-live-dot" aria-hidden="true"></span><span data-board-status-text>{{.T.Tracker.BoardLive}}</span></p>
         <noscript><p class="meta-line">{{.T.Tracker.BoardNoScript}}</p></noscript>
@@ -22,10 +24,10 @@
       <div class="board-columns">
         {{range .Columns}}
         <section class="board-column" aria-labelledby="col-{{.StatusCode}}">
-          <h3 id="col-{{.StatusCode}}" class="board-column-title">
+          <h2 id="col-{{.StatusCode}}" class="board-column-title">
             <span class="req-status req-{{.StatusCode}}">{{$.T.Tracker.StatusName .StatusCode}}</span>
             <span class="board-count" data-count="{{.StatusCode}}">{{len .Items}}</span>
-          </h3>
+          </h2>
           <ul class="board-cards" role="list" data-column="{{.StatusCode}}" data-label="{{$.T.Tracker.StatusName .StatusCode}}">
             {{range .Items}}
             <li class="board-card" data-id="{{.ID}}">
@@ -45,7 +47,7 @@
     </div>
 
     {{if gt (len .Sprints) 1}}
-    <nav class="panel panel-muted" aria-labelledby="other-sprints-title">
+    <nav class="sheet" aria-labelledby="other-sprints-title">
       <h2 id="other-sprints-title" class="form-title">{{.T.Tracker.OtherSprints}}</h2>
       <ul class="item-list" role="list">
         {{range .Sprints}}{{if ne .ID $.Board.Sprint.ID}}
@@ -59,10 +61,10 @@
     </nav>
     {{end}}
     {{else}}
-    <div class="panel">
-      <h2 class="panel-title">{{.T.Tracker.BoardHeading}}</h2>
+    <div class="sheet">
+      <h1 class="page-title">{{.T.Tracker.TabBoard}}</h1>
       <p class="empty-note">{{.T.Tracker.NoBoard}}</p>
-      <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/sprints">{{.T.Tracker.TabSprints}} →</a></p>
+      <p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/sprints">{{.T.Tracker.TabSprints}}</a></p>
     </div>
     {{end}}
   </div>

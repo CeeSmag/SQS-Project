@@ -266,13 +266,16 @@ func TestHandler_Dashboard(t *testing.T) {
 		notContains []string
 	}{
 		{
-			name:       "turkish by default with totals, sprint, failure and run",
+			name:       "turkish by default with status, members, sprint and next step",
 			user:       userPM,
 			target:     "/",
 			wantStatus: http.StatusOK,
 			contains: []string{
-				`lang="tr"`, "Merhaba, Ada", "Aktif sprintler", "Sprint 1", "REQ-01", "Sign in with email",
-				"TC-01 #1", "başarısız adım 2", "Submit a wrong password", `class="progress-failed"`,
+				`lang="tr"`, "Projeleriniz", "Düzeltme gerekiyor: 1 gereksinim başarısız", "1 başarısız",
+				"3 üye", "Ada (siz)", "Proje Yöneticisi", "Bob", "İş Analisti", "Carol", "QA Analisti",
+				"Sprint 1", `href="/tracker/projects/1/sprints/1/board"`,
+				"Sırada ne var", "Sign in with email", "Başarısız adım 2: Submit a wrong password",
+				`class="progress-failed"`, `href="/tracker/projects/1/requirements?status=failed"`,
 				`aria-current="page"`, `href="/tracker/projects/1"`, `action="/logout"`,
 				`/static/css/main.css?v=`, `href="/?lang=en"`,
 			},
@@ -283,7 +286,11 @@ func TestHandler_Dashboard(t *testing.T) {
 			user:       userQA,
 			target:     "/?lang=en",
 			wantStatus: http.StatusOK,
-			contains:   []string{`lang="en"`, "Hello, Carol", "Needs attention", "Recent test runs", "Carol"},
+			contains: []string{
+				`lang="en"`, "Your projects", "1 project. &lt;b&gt;Tracker&lt;/b&gt; needs work.",
+				"Needs work: 1 requirement failed", "3 members", "Carol (you)", "What to do next",
+				"Failed at step 2: Submit a wrong password",
+			},
 		},
 		{
 			// The phone menu needs a way back to the page that does not depend
@@ -301,7 +308,7 @@ func TestHandler_Dashboard(t *testing.T) {
 			user:        userOutside,
 			target:      "/?lang=en",
 			wantStatus:  http.StatusOK,
-			contains:    []string{"Create your first project", `href="/tracker#new-project-title"`},
+			contains:    []string{"Create your first project", `href="/tracker?new=1"`},
 			notContains: []string{"Sign in with email", "&lt;b&gt;Tracker&lt;/b&gt;"},
 		},
 		{

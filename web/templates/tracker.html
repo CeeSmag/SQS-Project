@@ -1,56 +1,11 @@
 {{define "content"}}
-<section class="page-hero">
+<section class="page">
   <div class="container">
-    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
-      <ol role="list">
-        <li><a href="/">{{.T.NavHome}}</a></li>
-        <li aria-current="page">{{.T.NavTracker}}</li>
-      </ol>
-    </nav>
-    <div class="page-hero-row">
-      <div>
-        <h1 class="page-title">{{.T.Tracker.Title}}</h1>
-        <p class="page-lead">{{.T.Tracker.Subtitle}}</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="section section-tight">
-  <div class="container layout-aside">
-    <div class="panel">
-      <h2 class="panel-title">{{.T.Tracker.ProjectsHeading}}</h2>
-      {{if .Projects}}
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">{{.T.Tracker.ColProject}}</th>
-              <th scope="col">{{.T.Tracker.ColRole}}</th>
-              <th scope="col" class="num">{{.T.Tracker.ColMembers}}</th>
-              <th scope="col">{{.T.Tracker.ColCreated}}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{range .Projects}}
-            <tr>
-              <th scope="row"><a href="/tracker/projects/{{.ID}}">{{.Name}}</a>{{if .IsArchived}} <span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}</th>
-              <td><span class="role-badge role-{{.RoleCode}}">{{$.T.Tracker.RoleName .RoleCode}}</span></td>
-              <td class="num">{{.MemberCount}}</td>
-              <td><time datetime="{{localDate .CreatedAt}}">{{localDate .CreatedAt}}</time></td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-      {{else}}
-      <p class="empty-note">{{.T.Tracker.NoProjects}}</p>
-      {{end}}
-    </div>
-
-    <aside class="panel panel-muted" aria-labelledby="new-project-title">
-      <h2 id="new-project-title" class="panel-title">{{.T.Tracker.NewProject}}</h2>
-      <form class="form-grid" method="POST" action="/tracker/projects">
+      <div class="actions page-head">
+        <h1 class="page-title page-head-text">{{.T.SideAllProjects}}</h1>
+        <details{{if or .WantsNew (.Form.Failed "project") (not .Projects)}} open{{end}}>
+          <summary class="btn btn-sm">{{.T.Tracker.NewProject}}</summary>
+        <form class="form-grid action-body" method="POST" action="/tracker/projects">
         <div class="field">
           <label for="project-name">{{.T.Tracker.NameLabel}}</label>
           <input
@@ -79,7 +34,34 @@
           <button class="btn btn-primary" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateButton}}</span></button>
         </div>
       </form>
-    </aside>
+        </details>
+      </div>
+      {{if .Projects}}
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">{{.T.Tracker.ColProject}}</th>
+              <th scope="col">{{.T.Tracker.ColRole}}</th>
+              <th scope="col" class="num">{{.T.Tracker.ColMembers}}</th>
+              <th scope="col">{{.T.Tracker.ColCreated}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Projects}}
+            <tr>
+              <th scope="row"><a href="/tracker/projects/{{.ID}}">{{.Name}}</a>{{if .IsArchived}} <span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}</th>
+              <td>{{$.T.Tracker.RoleName .RoleCode}}</td>
+              <td class="num" data-label="{{$.T.Tracker.ColMembers}}">{{.MemberCount}}</td>
+              <td data-label="{{$.T.Tracker.ColCreated}}"><time datetime="{{localDate .CreatedAt}}">{{longDate $.T .CreatedAt}}</time></td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      {{else}}
+      <p class="empty-note">{{.T.Tracker.NoProjects}}</p>
+      {{end}}
   </div>
 </section>
 {{end}}

@@ -22,7 +22,7 @@
     {{end}}
 
     <div class="workspace">
-      <header class="topbar">
+      <header class="topbar{{if .IsAuthenticated}} topbar-phone{{end}}">
         {{if .IsAuthenticated}}
         <button class="icon-btn menu-btn" type="button" popovertarget="mobile-menu" aria-label="{{.T.MenuLabel}}">
           {{template "icon" "menu"}}
@@ -30,18 +30,20 @@
         {{end}}
         <a class="brand-link{{if .IsAuthenticated}} topbar-brand{{end}}" href="/">{{template "brand-mark" .}}<span>{{.T.SiteTitle}}</span></a>
         <span class="topbar-spacer"></span>
-        <div class="lang-switch" role="group" aria-label="{{.T.LangLabel}}">
-          <a class="lang-option" href="{{.CurrentPath}}?lang=tr" hreflang="tr" lang="tr"{{if eq .T.LangCode "tr"}} aria-current="true"{{end}}>TR</a>
-          <a class="lang-option" href="{{.CurrentPath}}?lang=en" hreflang="en" lang="en"{{if eq .T.LangCode "en"}} aria-current="true"{{end}}>EN</a>
-        </div>
-        {{- /* CSS shows the link that leads away from the active theme, including the system theme when no choice is stored. */}}
-        <a class="icon-btn theme-toggle theme-to-dark" href="{{.CurrentPath}}?theme=dark" aria-label="{{.T.ThemeToDark}}" title="{{.T.ThemeToDark}}">{{template "icon" "moon"}}</a>
-        <a class="icon-btn theme-toggle theme-to-light" href="{{.CurrentPath}}?theme=light" aria-label="{{.T.ThemeToLight}}" title="{{.T.ThemeToLight}}">{{template "icon" "sun"}}</a>
+        {{if not .IsAuthenticated}}{{template "view-switches" .}}{{end}}
       </header>
 
       <main id="main-content" tabindex="-1">
         {{template "content" .}}
       </main>
+
+      {{with .Notice.Text}}
+      <div class="notice" data-notice>
+        {{template "icon" "check"}}
+        <p role="status">{{.}}</p>
+        <button class="notice-close" type="button" data-notice-close hidden aria-label="{{$.T.Tracker.NoticeClose}}">{{template "icon" "close"}}</button>
+      </div>
+      {{end}}
 
       <footer class="app-footer">
         <p>{{.T.FooterLine}}</p>
@@ -60,6 +62,7 @@
   </div>
   {{end}}
 
+  <script src="/static/js/ui.js?v={{.AssetVersion}}" defer></script>
   {{if eq .ActivePath "/tracker"}}
   <script src="/static/js/board.js?v={{.AssetVersion}}" defer></script>
   {{end}}
@@ -70,41 +73,64 @@
 </html>
 {{end}}
 
-{{/* sidebar-body is the navigation shared by the sidebar and the phone menu. */}}
+{{/* view-switches holds the language and theme links. */}}
+{{define "view-switches"}}
+<div class="view-switches">
+  <div class="lang-switch" role="group" aria-label="{{.T.LangLabel}}">
+    <a class="lang-option" href="{{.CurrentPath}}?lang=tr" hreflang="tr" lang="tr"{{if eq .T.LangCode "tr"}} aria-current="true"{{end}}>TR</a>
+    <a class="lang-option" href="{{.CurrentPath}}?lang=en" hreflang="en" lang="en"{{if eq .T.LangCode "en"}} aria-current="true"{{end}}>EN</a>
+  </div>
+  {{- /* CSS shows the link that leads away from the active theme, including the system theme when no choice is stored. */}}
+  <a class="icon-btn theme-toggle theme-to-dark" href="{{.CurrentPath}}?theme=dark" aria-label="{{.T.ThemeToDark}}" title="{{.T.ThemeToDark}}">{{template "icon" "moon"}}</a>
+  <a class="icon-btn theme-toggle theme-to-light" href="{{.CurrentPath}}?theme=light" aria-label="{{.T.ThemeToLight}}" title="{{.T.ThemeToLight}}">{{template "icon" "sun"}}</a>
+</div>
+{{end}}
+
+{{/* sidebar-body is the navigation shared by the sidebar and the phone menu.
+     The open project's pages are listed under its name. */}}
 {{define "sidebar-body"}}
   <a class="brand-link" href="/">{{template "brand-mark" .}}<span>{{.T.SiteTitle}}</span></a>
 
   <nav class="side-nav" aria-label="{{.T.MenuLabel}}">
     <ul role="list">
-      <li><a class="side-link" href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}>{{template "icon" "dashboard"}}<span class="side-text">{{.T.NavHome}}</span></a></li>
-      <li><a class="side-link" href="/tracker"{{if eq .ActivePath "/tracker"}} aria-current="page"{{end}}>{{template "icon" "folder"}}<span class="side-text">{{.T.NavTracker}}</span></a></li>
+      <li><a class="side-link" href="/"{{if eq .ActivePath "/"}} aria-current="page"{{end}}><span class="side-text">{{.T.NavHome}}</span></a></li>
     </ul>
   </nav>
 
-  {{if .Nav}}
   <nav class="side-nav" aria-label="{{.T.SideProjects}}">
     <p class="side-label">{{.T.SideProjects}}</p>
     <ul role="list">
       {{range .Nav}}
-      <li><a class="side-link" href="/tracker/projects/{{.ID}}"><span class="project-dot" aria-hidden="true"></span><span class="side-text">{{.Name}}</span></a></li>
+      <li>
+        <a class="side-link" href="/tracker/projects/{{.ID}}"{{if .IsActive}} aria-current="true"{{end}}><span class="side-text">{{.Name}}</span></a>
+        {{with .Pages}}
+        <ul class="side-pages" role="list">
+          {{range .}}<li><a class="side-link" href="{{.Href}}"{{if .IsActive}} aria-current="page"{{end}}><span class="side-text">{{.Label}}</span>{{if .Count}} <span class="side-count">{{.Count}}</span>{{end}}</a></li>
+          {{end}}
+        </ul>
+        {{end}}
+      </li>
       {{end}}
-      <li><a class="side-link" href="/tracker"><span class="side-text">{{.T.SideAllProjects}}</span></a></li>
+      <li><a class="side-link side-all" href="/tracker"{{if and (eq .ActivePath "/tracker") (not .HasActiveProject)}} aria-current="page"{{end}}><span class="side-text">{{.T.SideAllProjects}}</span></a></li>
     </ul>
   </nav>
-  {{end}}
 
   <div class="side-foot">
     <nav class="side-nav" aria-label="{{.T.SideMore}}">
       <ul role="list">
-        <li><a class="side-link" href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}>{{template "icon" "spark"}}<span class="side-text">{{.T.NavChat}}</span></a></li>
-        <li><a class="side-link" href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}>{{template "icon" "mail"}}<span class="side-text">{{.T.NavMail}}</span></a></li>
-        <li><a class="side-link" href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}>{{template "icon" "shield"}}<span class="side-text">{{.T.NavApp}}</span></a></li>
+        <li><a class="side-link" href="/chat"{{if eq .ActivePath "/chat"}} aria-current="page"{{end}}><span class="side-text">{{.T.NavChat}}</span></a></li>
+        <li><a class="side-link" href="/mail"{{if eq .ActivePath "/mail"}} aria-current="page"{{end}}><span class="side-text">{{.T.NavMail}}</span></a></li>
+        <li><a class="side-link" href="/app"{{if eq .ActivePath "/app"}} aria-current="page"{{end}}><span class="side-text">{{.T.NavApp}}</span></a></li>
       </ul>
     </nav>
+    {{template "view-switches" .}}
     {{if .UserName}}
     <div class="side-user">
-      <span class="initials" aria-hidden="true">{{.UserInitials}}</span>
-      <span class="side-user-name">{{.UserName}}</span>
+      <span class="initials{{with .RoleCode}} initials-{{.}}{{end}}" aria-hidden="true">{{.UserInitials}}</span>
+      <span class="side-user-text">
+        <span class="side-user-name">{{.UserName}}</span>
+        {{with .RoleCode}}<span class="side-user-role"><span class="visually-hidden">{{$.T.Tracker.YourRole}}: </span>{{$.T.Tracker.RoleName .}}</span>{{end}}
+      </span>
       {{if .AuthEnabled}}
       <form class="auth-form" method="POST" action="/logout">
         <button class="icon-btn" type="submit" aria-label="{{.T.NavLogout}}" title="{{.T.NavLogout}}">{{template "icon" "logout"}}</button>
@@ -131,6 +157,13 @@
 {{- else if eq . "folder"}}<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/>
 {{- else if eq . "logout"}}<path d="M15 4h3.5A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5H15M10 16.5 14.5 12 10 7.5M14.5 12H4"/>
 {{- else if eq . "plus"}}<path d="M12 5v14M5 12h14"/>
+{{- else if eq . "play"}}<path d="M7 4.5v15l12-7.5z"/>
+{{- else if eq . "edit"}}<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>
+{{- else if eq . "copy"}}<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>
+{{- else if eq . "archive"}}<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>
+{{- else if eq . "up"}}<path d="M12 19V5M6 11l6-6 6 6"/>
+{{- else if eq . "down"}}<path d="M12 5v14M6 13l6 6 6-6"/>
+{{- else if eq . "back"}}<path d="M19 12H5M11 18l-6-6 6-6"/>
 {{- else if eq . "history"}}<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4.5h4.5M12 7.5V12l3 2"/>
 {{- else if eq . "close"}}<path d="M6 6l12 12M18 6 6 18"/>
 {{- else if eq . "menu"}}<path d="M4 7h16M4 12h16M4 17h16"/>

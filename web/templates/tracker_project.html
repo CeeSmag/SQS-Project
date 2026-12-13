@@ -1,43 +1,40 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
-  <div class="container layout-aside">
-    <div class="panel" id="epics">
-      <h2 class="panel-title">{{.T.Tracker.EpicsHeading}}</h2>
-      {{if .Epics}}
-      <div class="table-wrap">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th scope="col">{{.T.Tracker.ColCode}}</th>
-              <th scope="col">{{.T.Tracker.ColTitle}}</th>
-              <th scope="col">{{.T.Tracker.ColPriority}}</th>
-              <th scope="col" class="num">{{.T.Tracker.ColRequirements}}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{range .Epics}}
-            <tr{{if .IsArchived}} class="is-archived"{{end}}>
-              <td class="code">{{.Code}}</td>
-              <th scope="row">
-                <a href="/tracker/projects/{{$.Project.ID}}/epics/{{.ID}}">{{.Title}}</a>
-                {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
-              </th>
-              <td><span class="priority-badge priority-{{.Priority.Code}}">{{$.T.Tracker.PriorityName .Priority.Code}}</span></td>
-              <td class="num"><a href="/tracker/projects/{{$.Project.ID}}/requirements?epic={{.ID}}">{{.RequirementCount}}</a></td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-      {{else}}
-      <p class="empty-note">{{.T.Tracker.NoEpics}}</p>
-      {{end}}
+{{$part := briefPart .T .Brief}}
+<section class="page-body">
+  <div class="container layout-rail">
+    <div class="stack">
+      <section aria-label="{{.T.Tracker.ColStatus}}">
+        {{template "brief-status" $part}}
+      </section>
 
-      {{if .Can.ManageEpics}}
-      <details class="disclosure"{{if .Form.Failed "epic"}} open{{end}}>
-        <summary>{{template "icon" "spark"}}<span>{{.T.Tracker.NewEpic}}</span></summary>
-        <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/epics">
+      <section aria-labelledby="next-title">
+        <h2 id="next-title" class="section-title">{{.T.Dashboard.NextHeading}}</h2>
+        {{if .Brief.Steps}}
+        <ul class="rows" role="list">
+          {{range .Brief.Steps}}
+          <li class="row">
+            <div class="row-main">
+              <a class="next-title" href="{{.Href}}">{{.Title}}</a>
+              <span class="next-note">{{.Note}}</span>
+            </div>
+            {{if .Action.Href}}<a class="btn btn-quiet btn-sm" href="{{.Action.Href}}">{{.Action.Label}}<span class="visually-hidden">: {{.Title}}</span></a>{{end}}
+          </li>
+          {{end}}
+        </ul>
+        {{with .Brief.StepsHidden}}<p class="brief-more"><a href="/tracker/projects/{{$.Project.ID}}/requirements">{{.}}</a></p>{{end}}
+        {{else}}
+        <p class="empty-note">{{.Brief.NoSteps}}</p>
+        {{end}}
+      </section>
+
+      <section id="epics" aria-labelledby="epics-title">
+        <div class="actions page-head">
+          <h2 id="epics-title" class="section-title page-head-text">{{.T.Tracker.EpicsHeading}}</h2>
+          {{if .Can.ManageEpics}}
+          <details{{if or (.Form.Failed "epic") (not .Epics)}} open{{end}}>
+            <summary class="btn btn-quiet btn-sm">{{.T.Tracker.NewEpic}}</summary>
+        <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/epics">
           <div class="form-row">
             <div class="field">
               <label for="epic-title">{{.T.Tracker.TitleLabel}}</label>
@@ -64,98 +61,56 @@
             <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateEpicButton}}</span></button>
           </div>
         </form>
-      </details>
-      {{end}}
-    </div>
-
-    <aside class="stack">
-      <div class="panel panel-muted" id="members">
-        <h2 class="panel-title">{{.T.Tracker.MembersHeading}}</h2>
-        {{with .Form.Error "members" "role"}}<p class="field-error" role="alert">{{.}}</p>{{end}}
-        <ul class="member-list" role="list">
-          {{range .Members}}
-          <li>
-            <span class="member-name">{{if .IsLocal}}{{$.T.Tracker.LocalUser}}{{else}}{{with .Name}}{{.}}{{else}}{{with .Email}}{{.}}{{else}}{{.Key}}{{end}}{{end}}{{end}}</span>
-            {{with .Email}}<span class="member-email">{{.}}</span>{{end}}
-            <span class="role-badge role-{{.RoleCode}}">{{$.T.Tracker.RoleName .RoleCode}}</span>
-            {{if and $.Can.ManageProject (not $.Project.IsArchived)}}
-            <div class="member-actions">
-              <form class="inline-form" method="POST" action="/tracker/projects/{{$.Project.ID}}/members/role">
-                <input type="hidden" name="user_key" value="{{.Key}}">
-                <label class="visually-hidden" for="role-{{.Key}}">{{$.T.Tracker.RoleLabel}}</label>
-                <select id="role-{{.Key}}" name="role">
-                  {{$current := .RoleCode}}
-                  {{range $.RoleCodes}}<option value="{{.}}"{{if eq . $current}} selected{{end}}>{{$.T.Tracker.RoleName .}}</option>{{end}}
-                </select>
-                <button class="btn btn-quiet btn-sm" type="submit">{{$.T.Tracker.SaveButton}}</button>
-              </form>
-              <form class="inline-form" method="POST" action="/tracker/projects/{{$.Project.ID}}/members/remove">
-                <input type="hidden" name="user_key" value="{{.Key}}">
-                <button class="btn btn-danger btn-sm" type="submit">{{$.T.Tracker.RemoveButton}}</button>
-              </form>
-            </div>
+          </details>
+          {{end}}
+        </div>
+        {{if .Epics}}
+        <ul class="rows" role="list">
+          {{range .Epics}}
+          <li class="row epic-row{{if .IsArchived}} is-archived{{end}}">
+            <span class="epic-name"><a class="next-title" href="/tracker/projects/{{$.Project.ID}}/epics/{{.ID}}">{{.Title}}</a>{{if .IsArchived}} <span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}</span>
+            <span class="next-note">{{$.T.Tracker.PriorityLabel}}: {{$.T.Tracker.PriorityName .Priority.Code}}</span>
+            {{if .RequirementCount}}
+            {{template "progress" .Bars}}
+            <a class="epic-count" href="/tracker/projects/{{$.Project.ID}}/requirements?epic={{.ID}}">{{.Verified}}</a>
+            {{else}}
+            <span class="next-note epic-empty">{{$.T.Tracker.NoRequirementsYet}}</span>
             {{end}}
           </li>
           {{end}}
         </ul>
-
-        {{if and .Can.ManageProject (not .Project.IsArchived)}}
-        <form class="form-grid form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/members">
-          <h3 class="form-title">{{.T.Tracker.AddMember}}</h3>
-          <div class="field">
-            <label for="member-user">{{.T.Tracker.MemberLabel}}</label>
-            <input id="member-user" name="user" type="text" maxlength="320" required value="{{.Form.Value "member" "user"}}"
-              aria-describedby="member-user-hint{{with .Form.Error "member" "user"}} member-user-error{{end}}"
-              {{with .Form.Error "member" "user"}}aria-invalid="true"{{end}}>
-            <div id="member-user-hint" class="field-hint">{{.T.Tracker.MemberHint}}</div>
-            {{with .Form.Error "member" "user"}}<div id="member-user-error" class="field-error" role="alert">{{.}}</div>{{end}}
-          </div>
-          <div class="field">
-            <label for="member-role">{{.T.Tracker.RoleLabel}}</label>
-            <select id="member-role" name="role">
-              {{range .RoleCodes}}<option value="{{.}}"{{if eq . ($.Form.Value "member" "role")}} selected{{end}}>{{$.T.Tracker.RoleName .}}</option>{{end}}
-            </select>
-            {{with .Form.Error "member" "role"}}<div class="field-error" role="alert">{{.}}</div>{{end}}
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.AddMemberButton}}</span></button>
-          </div>
-        </form>
-        {{end}}
-      </div>
-
-      {{if .Can.ManageProject}}
-      <div class="panel panel-muted" id="settings">
-        <h2 class="panel-title">{{.T.Tracker.SettingsHeading}}</h2>
-        {{if not .Project.IsArchived}}
-        <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}">
-          <div class="field">
-            <label for="settings-name">{{.T.Tracker.NameLabel}}</label>
-            <input id="settings-name" name="name" type="text" maxlength="120" required value="{{.Form.Value "settings" "name"}}"
-              {{with .Form.Error "settings" "name"}}aria-invalid="true" aria-describedby="settings-name-error"{{end}}>
-            {{with .Form.Error "settings" "name"}}<div id="settings-name-error" class="field-error" role="alert">{{.}}</div>{{end}}
-          </div>
-          <div class="field">
-            <label for="settings-description">{{.T.Tracker.DescriptionLabel}}</label>
-            <textarea id="settings-description" name="description" rows="3" maxlength="2000"
-              {{with .Form.Error "settings" "description"}}aria-invalid="true" aria-describedby="settings-description-error"{{end}}>{{.Form.Value "settings" "description"}}</textarea>
-            {{with .Form.Error "settings" "description"}}<div id="settings-description-error" class="field-error" role="alert">{{.}}</div>{{end}}
-          </div>
-          <div class="form-actions">
-            <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
-          </div>
-        </form>
-        <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/archive">
-          <p class="field-hint">{{.T.Tracker.ArchiveProjectHint}}</p>
-          <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ArchiveButton}}</button>
-        </form>
         {{else}}
-        <form method="POST" action="/tracker/projects/{{.Project.ID}}/restore">
-          <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
-        </form>
+        <p class="empty-note">{{.T.Tracker.NoEpics}}</p>
+        <h3 class="form-title">{{.T.Tracker.GuideHeading}}</h3>
+        <ol class="guide">
+          {{range .T.Tracker.GuideSteps}}<li>{{.}}</li>
+          {{end}}
+        </ol>
         {{end}}
-      </div>
-      {{end}}
+      </section>
+    </div>
+
+    <aside class="rail" aria-label="{{.T.Tracker.DetailsHeading}}">
+      <section>
+        <h2 class="brief-label">{{.Brief.MemberTotal}}</h2>
+        {{template "brief-people" $part}}
+        <p class="brief-more"><a href="/tracker/projects/{{.Project.ID}}/members">{{if .Can.ManageProject}}{{.T.Dashboard.ManageMembers}}{{else}}{{.T.Dashboard.SeeMembers}}{{end}}</a></p>
+      </section>
+      <section>
+        <h2 class="brief-label">{{.T.Dashboard.SprintHeading}}</h2>
+        {{with .Brief.Sprint}}
+        <p class="rail-title">{{.Name}}</p>
+        {{with .Goal}}<p class="rail-text">{{.}}</p>{{end}}
+        <p><a href="/tracker/projects/{{.ProjectID}}/sprints/{{.ID}}/board">{{$.T.Dashboard.OpenBoard}}</a></p>
+        {{else}}
+        <p class="rail-text">{{.T.Dashboard.SprintNone}}</p>
+        <p><a href="/tracker/projects/{{.Project.ID}}/sprints">{{.T.Dashboard.OpenSprints}}</a></p>
+        {{end}}
+      </section>
+      <section>
+        <h2 class="brief-label">{{.T.Dashboard.StartedLabel}}</h2>
+        <p><time datetime="{{localDate .Project.CreatedAt}}">{{longDate .T .Project.CreatedAt}}</time></p>
+      </section>
     </aside>
   </div>
 </section>

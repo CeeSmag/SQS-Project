@@ -3,6 +3,7 @@ package handler
 import (
 	"cmp"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -23,6 +24,8 @@ const (
 	tabTests        = "tests"
 	tabSprints      = "sprints"
 	tabBoard        = "board"
+	tabMembers      = "members"
+	tabSettings     = "settings"
 )
 
 // formState carries the values and field errors of the forms on one page,
@@ -82,9 +85,20 @@ type projectRow struct {
 	IsArchived  bool
 }
 
+// errorView is the page for a tracker request that cannot be answered.
+type errorView struct {
+	baseView
+	Message string
+	// BackHref leads to the closest page that should still work.
+	BackHref string
+}
+
 type trackerHomeView struct {
 	baseView
 	Projects []projectRow
+	// WantsNew opens the new project form; the home page asks for it with
+	// ?new=1.
+	WantsNew bool
 	Form     formState
 }
 
@@ -92,16 +106,23 @@ type tabLink struct {
 	Href     string
 	Label    string
 	IsActive bool
+	// Count is shown after the label when it is not zero.
+	Count int
 }
 
 // projectView is the part every project page shares: header, tabs, the
 // actor's role and what it allows.
 type projectView struct {
 	baseView
-	Project  tracker.Project
-	RoleCode string
-	Can      tracker.Permissions
-	Tabs     []tabLink
+	Project tracker.Project
+	Can     tracker.Permissions
+	Tabs    []tabLink
+	// Crumbs continue the breadcrumb below the project on item pages; the
+	// last one is the page itself. Empty on the project's own pages.
+	Crumbs []tabLink
+	// WantsNew opens the page's "new" form; links from a parent record ask
+	// for it with ?new=1.
+	WantsNew bool
 	Form     formState
 	// Names maps member user keys to display names for "started by"
 	// columns; unknown keys fall back to the key itself in templates.
@@ -111,23 +132,18 @@ type projectView struct {
 	RoleCodes     []string
 }
 
-type memberRow struct {
-	Key      string
-	Name     string
-	Email    string
-	RoleCode string
-	IsLocal  bool
-}
-
 type epicRow struct {
 	tracker.Epic
 	RequirementCount int
+	// Verified says how many of the requirements are verified.
+	Verified string
+	Bars     []progressBar
 }
 
 type trackerProjectView struct {
 	projectView
-	Members []memberRow
-	Epics   []epicRow
+	Brief briefView
+	Epics []epicRow
 }
 
 // RegisterTrackerRoutes adds the tracker pages, form actions and JSON API to
@@ -144,6 +160,8 @@ func (h *Handler) RegisterTrackerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+project, h.TrackerUpdateProject)
 	mux.HandleFunc("POST "+project+"/archive", h.TrackerArchiveProject)
 	mux.HandleFunc("POST "+project+"/restore", h.TrackerArchiveProject)
+	mux.HandleFunc("GET "+project+"/settings", h.TrackerSettings)
+	mux.HandleFunc("GET "+project+"/members", h.TrackerMembers)
 	mux.HandleFunc("POST "+project+"/members", h.TrackerAddMember)
 	mux.HandleFunc("POST "+project+"/members/role", h.TrackerChangeMember)
 	mux.HandleFunc("POST "+project+"/members/remove", h.TrackerChangeMember)
@@ -221,9 +239,15 @@ func (h *Handler) TrackerCreateProject(w http.ResponseWriter, r *http.Request) {
 }
 
 // TrackerProject shows a project overview at GET /tracker/projects/{project}:
-// its epics, members and settings. Unknown projects and non-members get 404.
+// its status, next steps, epics and members. Unknown projects and non-members get 404.
 func (h *Handler) TrackerProject(w http.ResponseWriter, r *http.Request) {
 	h.renderProject(w, r, http.StatusOK, newFormState())
+}
+
+// TrackerSettings shows the project's settings at
+// GET /tracker/projects/{project}/settings. Only the manager may open it.
+func (h *Handler) TrackerSettings(w http.ResponseWriter, r *http.Request) {
+	h.renderSettings(w, r, http.StatusOK, newFormState())
 }
 
 // TrackerUpdateProject handles POST /tracker/projects/{project}: the manager
@@ -234,7 +258,7 @@ func (h *Handler) TrackerUpdateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	err := h.tracker.UpdateProject(r.Context(), actor, projectID, projectInput(r.PostForm))
-	h.afterProjectForm(w, r, err, "settings", projectPath(projectID)+"#settings")
+	h.afterSettingsForm(w, r, err, projectPath(projectID)+"/settings")
 }
 
 // TrackerArchiveProject handles POST /tracker/projects/{project}/archive and
@@ -245,48 +269,15 @@ func (h *Handler) TrackerArchiveProject(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	err := h.tracker.SetProjectArchived(r.Context(), actor, projectID, isArchiveAction(r))
-	h.afterProjectForm(w, r, err, "settings", projectPath(projectID))
+	h.afterSettingsForm(w, r, err, projectPath(projectID))
 }
 
-// TrackerAddMember handles POST /tracker/projects/{project}/members: the
-// manager adds a user who has signed in before, by email or user key.
-func (h *Handler) TrackerAddMember(w http.ResponseWriter, r *http.Request) {
-	actor, projectID, ok := h.projectForm(w, r)
-	if !ok {
-		return
-	}
-	err := h.tracker.AddMember(
-		r.Context(),
-		actor,
-		projectID,
-		r.PostForm.Get("user"),
-		tracker.ParseRole(r.PostForm.Get("role")),
-	)
-	h.afterProjectForm(w, r, err, "member", projectPath(projectID)+"#members")
-}
-
-// TrackerChangeMember handles POST /tracker/projects/{project}/members/role
-// (change a member's role) and /members/remove.
-func (h *Handler) TrackerChangeMember(w http.ResponseWriter, r *http.Request) {
-	actor, projectID, ok := h.projectForm(w, r)
-	if !ok {
-		return
-	}
-	userKey := r.PostForm.Get("user_key")
-
-	var err error
-	if strings.HasSuffix(r.URL.Path, "/remove") {
-		err = h.tracker.RemoveMember(r.Context(), actor, projectID, userKey)
-	} else {
-		err = h.tracker.SetMemberRole(r.Context(), actor, projectID, userKey, tracker.ParseRole(r.PostForm.Get("role")))
-	}
-	h.afterProjectForm(w, r, err, "members", projectPath(projectID)+"#members")
-}
-
-func (h *Handler) afterProjectForm(w http.ResponseWriter, r *http.Request, err error, form, next string) {
+// afterSettingsForm redirects to next, or shows the settings page again with
+// the field error.
+func (h *Handler) afterSettingsForm(w http.ResponseWriter, r *http.Request, err error, next string) {
 	if err != nil {
-		h.formFailed(w, r, err, form, func(state formState) {
-			h.renderProject(w, r, http.StatusUnprocessableEntity, state)
+		h.formFailed(w, r, err, "settings", func(state formState) {
+			h.renderSettings(w, r, http.StatusUnprocessableEntity, state)
 		})
 		return
 	}
@@ -322,6 +313,7 @@ func (h *Handler) renderTrackerHome(w http.ResponseWriter, r *http.Request, stat
 	h.render(w, r, status, "tracker.html", trackerHomeView{
 		baseView: base,
 		Projects: rows,
+		WantsNew: r.URL.Query().Has("new"),
 		Form:     form,
 	})
 }
@@ -342,36 +334,60 @@ func (h *Handler) renderProject(w http.ResponseWriter, r *http.Request, status i
 		h.trackerError(w, r, err)
 		return
 	}
-	counts := make(map[int64]int, len(epics))
-	for _, item := range requirements {
-		counts[item.EpicID]++
+	brief, err := h.tracker.ProjectBrief(r.Context(), actor, detail.ID)
+	if err != nil {
+		h.trackerError(w, r, err)
+		return
 	}
 
-	epicRows := make([]epicRow, 0, len(epics))
-	for _, epic := range epics {
-		epicRows = append(epicRows, epicRow{Epic: epic, RequirementCount: counts[epic.ID]})
-	}
-
-	members := make([]memberRow, 0, len(detail.Members))
-	for _, m := range detail.Members {
-		members = append(members, memberRow{
-			Key:      m.Key,
-			Name:     m.Name,
-			Email:    m.Email,
-			RoleCode: m.Role.Code(),
-			IsLocal:  m.Key == tracker.LocalUserKey,
-		})
-	}
-
-	form.setDefault("settings", map[string]string{"name": detail.Name, "description": detail.Description})
 	form.setDefault("epic", map[string]string{"priority": tracker.PriorityMedium.Code()})
-	form.setDefault("member", map[string]string{"role": tracker.RoleAnalyst.Code()})
-
 	h.render(w, r, status, "tracker_project.html", trackerProjectView{
 		projectView: view,
-		Members:     members,
-		Epics:       epicRows,
+		Brief:       newBriefView(view.T, actor, brief, overviewStepLimit),
+		Epics:       epicRows(view.T.Dashboard, epics, requirements),
 	})
+}
+
+// epicRows adds each epic's requirement progress; archived epics go last.
+func epicRows(text i18n.DashboardText, epics []tracker.Epic, requirements []tracker.RequirementItem) []epicRow {
+	counts := make(map[int64]tracker.StatusCounts, len(epics))
+	for _, item := range requirements {
+		c := counts[item.EpicID]
+		c.Add(item.Status)
+		counts[item.EpicID] = c
+	}
+
+	rows := make([]epicRow, 0, len(epics))
+	archived := make([]epicRow, 0)
+	for _, epic := range epics {
+		c := counts[epic.ID]
+		row := epicRow{
+			Epic:             epic,
+			RequirementCount: c.Total(),
+			Verified:         fmt.Sprintf(text.VerifiedOf, c.Verified, c.Total()),
+			Bars:             progressBars(c),
+		}
+		if epic.IsArchived() {
+			archived = append(archived, row)
+			continue
+		}
+		rows = append(rows, row)
+	}
+	return append(rows, archived...)
+}
+
+func (h *Handler) renderSettings(w http.ResponseWriter, r *http.Request, status int, form formState) {
+	_, detail, view, ok := h.loadProjectView(w, r, tabSettings, "", form)
+	if !ok {
+		return
+	}
+	if !view.Can.ManageProject {
+		h.trackerError(w, r, tracker.ErrForbidden)
+		return
+	}
+	form.setDefault("settings", map[string]string{"name": detail.Name, "description": detail.Description})
+	view.PageTitle = view.T.Tracker.TabSettings + " — " + view.PageTitle
+	h.render(w, r, status, "tracker_settings.html", view)
 }
 
 // loadProjectView resolves the actor and the {project} path value, loads the
@@ -427,14 +443,18 @@ func (h *Handler) loadProjectView(
 	// bare key never wins.
 	names[tracker.LocalUserKey] = t.Tracker.LocalUser
 
+	tabs := projectTabs(t.Tracker, detail, tab)
+	base := h.resolveBaseView(w, r, trackerPath, title)
+	base.openProject(detail, tabs)
+
 	return actor, detail, projectView{
-		baseView:      h.resolveBaseView(w, r, trackerPath, title),
+		baseView:      base,
 		Names:         names,
 		Project:       detail.Project,
-		RoleCode:      detail.Role.Code(),
 		Can:           permissions,
-		Tabs:          projectTabs(t.Tracker, detail.ID, tab),
+		Tabs:          tabs,
 		Form:          form,
+		WantsNew:      r.URL.Query().Has("new"),
 		PriorityCodes: priorities,
 		RoleCodes:     roles,
 	}, true
@@ -520,14 +540,29 @@ func (h *Handler) formFailed(
 
 // trackerError maps tracker errors to HTTP answers: not found 404, role
 // violation 403, archived 409, anything else is logged and answered 503
-// without detail.
+// without detail. The answer is a page with the usual navigation, so the
+// visitor has a way back.
 func (h *Handler) trackerError(w http.ResponseWriter, r *http.Request, err error) {
 	lang, _ := i18n.Resolve(r)
 	status, message := trackerStatus(i18n.Get(lang).Tracker, err)
 	if status == http.StatusServiceUnavailable {
 		h.logger.ErrorContext(r.Context(), "tracker request failed", "err", err)
 	}
-	http.Error(w, message, status)
+	h.render(w, r, status, "error.html", errorView{
+		baseView: h.resolveBaseView(w, r, trackerPath, i18n.Get(lang).Tracker.ErrorTitle),
+		Message:  message,
+		BackHref: errorBackPath(r, err),
+	})
+}
+
+// errorBackPath picks the way back from a failed request: the project for an
+// action it refused, and the project list when the record itself is missing.
+func errorBackPath(r *http.Request, err error) string {
+	projectID, ok := pathID(r, "project")
+	if !ok || errors.Is(err, tracker.ErrNotFound) {
+		return trackerPath
+	}
+	return projectPath(projectID)
 }
 
 // trackerStatus picks the HTTP status and user-facing message for err.
@@ -572,14 +607,28 @@ func validationMessage(text i18n.TrackerText, verr *tracker.ValidationError) str
 	}
 }
 
-func projectTabs(text i18n.TrackerText, projectID int64, active string) []tabLink {
-	base := projectPath(projectID)
-	return []tabLink{
+// projectTabs lists the project's pages; only the manager gets the settings.
+func projectTabs(text i18n.TrackerText, project tracker.ProjectDetail, active string) []tabLink {
+	base := projectPath(project.ID)
+	tabs := []tabLink{
 		{Href: base, Label: text.TabOverview, IsActive: active == tabOverview},
 		{Href: base + "/requirements", Label: text.TabRequirements, IsActive: active == tabRequirements},
 		{Href: base + "/tests", Label: text.TabTests, IsActive: active == tabTests},
 		{Href: base + "/sprints", Label: text.TabSprints, IsActive: active == tabSprints},
 		{Href: base + "/board", Label: text.TabBoard, IsActive: active == tabBoard},
+		{Href: base + "/members", Label: text.TabMembers, IsActive: active == tabMembers, Count: len(project.Members)},
+	}
+	if project.Role.Permissions().ManageProject {
+		tabs = append(tabs, tabLink{Href: base + "/settings", Label: text.TabSettings, IsActive: active == tabSettings})
+	}
+	return tabs
+}
+
+// itemCrumbs is the breadcrumb of an item page: its list, then the item.
+func itemCrumbs(listHref, listLabel, code string) []tabLink {
+	return []tabLink{
+		{Href: listHref, Label: listLabel},
+		{Label: code, IsActive: true},
 	}
 }
 
@@ -622,6 +671,7 @@ func redirectTo(w http.ResponseWriter, r *http.Request, target string) {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
+	setNotice(w, r)
 	//nolint:gosec // G710: target is a local /tracker/ path built from int64 ids, checked above.
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }

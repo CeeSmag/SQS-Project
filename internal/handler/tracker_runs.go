@@ -91,6 +91,11 @@ func (h *Handler) renderRun(w http.ResponseWriter, r *http.Request, status int, 
 		tracker.StepNotRun.Code(),
 	}
 
+	view.Crumbs = []tabLink{
+		{Href: projectPath(detail.ID) + "/tests", Label: view.T.Tracker.TabTests},
+		{Href: testCasePath(detail.ID, run.TestCase.ID), Label: run.TestCase.Code()},
+		{Label: view.T.Tracker.RunLabel + " #" + strconv.Itoa(run.Seq), IsActive: true},
+	}
 	view.PageTitle = run.Code() + " " + run.TestCase.Title + " — " + view.PageTitle
 	h.render(w, r, status, "tracker_run.html", trackerRunView{
 		projectView:  view,

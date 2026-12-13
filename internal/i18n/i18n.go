@@ -4,8 +4,10 @@
 package i18n
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 )
 
 const (
@@ -90,6 +92,7 @@ func SetCookie(w http.ResponseWriter, r *http.Request, lang Lang) {
 // hard-coded in HTML or JavaScript.
 type Bundle struct {
 	LangCode          string
+	MonthNames        [12]string
 	SkipLink          string
 	MenuLabel         string
 	MenuClose         string
@@ -161,6 +164,11 @@ type Bundle struct {
 	Account           AccountText
 }
 
+// Date writes a day the way people read it, for example "13 December 2026".
+func (b Bundle) Date(t time.Time) string {
+	return fmt.Sprintf("%d %s %d", t.Day(), b.MonthNames[t.Month()-1], t.Year())
+}
+
 // Get returns the translation bundle for the requested language, defaulting to
 // Turkish when lang is LangUnknown.
 func Get(lang Lang) Bundle {
@@ -172,7 +180,11 @@ func Get(lang Lang) Bundle {
 
 func turkishBundle() Bundle {
 	return Bundle{
-		LangCode:          "tr",
+		LangCode: "tr",
+		MonthNames: [12]string{
+			"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+			"Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+		},
 		SkipLink:          "Ana içeriğe geç",
 		MenuLabel:         "Menü",
 		MenuClose:         "Menüyü kapat",
@@ -183,7 +195,7 @@ func turkishBundle() Bundle {
 		BreadcrumbLabel:   "Sayfa konumu",
 		SiteTitle:         "CEE Tracker",
 		SiteDescription:   "Gereksinimleri, sprintleri ve testleri tek yerde izleyin; bir gereksinimin durumu test sonuçlarıyla kanıtlanır.",
-		NavHome:           "Pano",
+		NavHome:           "Ana sayfa",
 		NavChat:           "AI asistan",
 		NavMail:           "İletişim",
 		NavApp:            "Sistem durumu",
@@ -191,7 +203,7 @@ func turkishBundle() Bundle {
 		SideProjects:      "Projeleriniz",
 		SideAllProjects:   "Tüm projeler",
 		SideMore:          "Diğer",
-		FooterLine:        "CEE Tracker · Go ve PostgreSQL",
+		FooterLine:        "CEE Tracker, Go ve PostgreSQL ile yazıldı",
 		NavLogin:          "Giriş",
 		NavLogout:         "Çıkış",
 		FormSending:       "Gönderiliyor…",
@@ -262,7 +274,11 @@ func turkishBundle() Bundle {
 
 func englishBundle() Bundle {
 	return Bundle{
-		LangCode:          "en",
+		LangCode: "en",
+		MonthNames: [12]string{
+			"January", "February", "March", "April", "May", "June",
+			"July", "August", "September", "October", "November", "December",
+		},
 		SkipLink:          "Skip to main content",
 		MenuLabel:         "Menu",
 		MenuClose:         "Close menu",
@@ -273,7 +289,7 @@ func englishBundle() Bundle {
 		BreadcrumbLabel:   "Breadcrumb",
 		SiteTitle:         "CEE Tracker",
 		SiteDescription:   "Track requirements, sprints and tests in one place; a requirement's status is proven by its test results.",
-		NavHome:           "Dashboard",
+		NavHome:           "Home",
 		NavChat:           "AI assistant",
 		NavMail:           "Contact",
 		NavApp:            "System status",
@@ -281,7 +297,7 @@ func englishBundle() Bundle {
 		SideProjects:      "Your projects",
 		SideAllProjects:   "All projects",
 		SideMore:          "More",
-		FooterLine:        "CEE Tracker · Go and PostgreSQL",
+		FooterLine:        "CEE Tracker, written in Go with PostgreSQL",
 		NavLogin:          "Login",
 		NavLogout:         "Logout",
 		FormSending:       "Sending…",

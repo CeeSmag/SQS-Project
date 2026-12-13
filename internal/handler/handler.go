@@ -13,6 +13,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -171,6 +172,8 @@ func New(deps Deps) (*Handler, error) {
 		"signup.html",
 		"tracker.html",
 		"tracker_project.html",
+		"tracker_members.html",
+		"tracker_settings.html",
 		"tracker_epic.html",
 		"tracker_requirements.html",
 		"tracker_requirement.html",
@@ -180,6 +183,7 @@ func New(deps Deps) (*Handler, error) {
 		"tracker_sprint.html",
 		"tracker_run.html",
 		"tracker_board.html",
+		"error.html",
 	}
 
 	funcs := displayFuncs(cmp.Or(deps.Location, time.UTC))
@@ -189,6 +193,9 @@ func New(deps Deps) (*Handler, error) {
 		if strings.HasPrefix(page, "tracker_") {
 			// Project pages share their header and tabs.
 			files = append(files, "templates/tracker_common.html")
+		}
+		if page == "dashboard.html" || page == "tracker_project.html" {
+			files = append(files, "templates/brief.html")
 		}
 		tmpl, err := template.New("layout.html").Funcs(funcs).ParseFS(deps.Assets, files...)
 		if err != nil {
@@ -236,16 +243,40 @@ type baseView struct {
 	T               i18n.Bundle
 	AuthEnabled     bool
 	IsAuthenticated bool
+	// Notice confirms the form post that led to this page, once.
+	Notice noticeView
 	// Nav lists the signed-in user's active projects for the sidebar.
 	Nav          []navProject
 	UserName     string
 	UserInitials string
+	// RoleCode is the user's role in the open project, "" elsewhere.
+	RoleCode string
 }
 
 // navProject is one project link in the sidebar.
 type navProject struct {
-	ID   int64
-	Name string
+	ID       int64
+	Name     string
+	IsActive bool
+	// Pages are the open project's pages, listed under its name.
+	Pages []tabLink
+}
+
+// openProject lists the project's pages in the sidebar. A project that the
+// capped list leaves out, or that is archived, is added to it.
+func (v *baseView) openProject(project tracker.ProjectDetail, pages []tabLink) {
+	v.RoleCode = project.Role.Code()
+	i := slices.IndexFunc(v.Nav, func(p navProject) bool { return p.ID == project.ID })
+	if i < 0 {
+		v.Nav = append(v.Nav, navProject{ID: project.ID, Name: project.Name, IsActive: true})
+		i = len(v.Nav) - 1
+	}
+	v.Nav[i].Pages = pages
+}
+
+// HasActiveProject reports whether one of the listed projects is open.
+func (v baseView) HasActiveProject() bool {
+	return slices.ContainsFunc(v.Nav, func(p navProject) bool { return p.IsActive })
 }
 
 // maxNavProjects caps the sidebar's project list; the Projects page lists all.
@@ -282,6 +313,7 @@ func (h *Handler) resolveBaseView(
 		IsAuthenticated: isAuthenticated,
 		Nav:             make([]navProject, 0),
 	}
+	view.Notice = takeNotice(w, r, view.T.Tracker)
 	if isAuthenticated {
 		h.fillSidebar(r, &view)
 	}
@@ -327,7 +359,12 @@ func (h *Handler) fillSidebar(r *http.Request, view *baseView) {
 		if len(view.Nav) == maxNavProjects {
 			break
 		}
-		view.Nav = append(view.Nav, navProject{ID: p.ID, Name: p.Name})
+		path := projectPath(p.ID)
+		view.Nav = append(view.Nav, navProject{
+			ID:       p.ID,
+			Name:     p.Name,
+			IsActive: r.URL.Path == path || strings.HasPrefix(r.URL.Path, path+"/"),
+		})
 	}
 }
 
@@ -417,5 +454,7 @@ func displayFuncs(loc *time.Location) template.FuncMap {
 	return template.FuncMap{
 		"localTime": func(t time.Time) string { return t.In(loc).Format(displayTimeLayout) },
 		"localDate": func(t time.Time) string { return t.In(loc).Format(displayDateLayout) },
+		"longDate":  func(b i18n.Bundle, t time.Time) string { return b.Date(t.In(loc)) },
+		"briefPart": newBriefPart,
 	}
 }

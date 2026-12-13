@@ -1,32 +1,31 @@
+{{/* Top of every project page: where you are and, on phones, the project's
+     pages (wider screens list them in the sidebar). The overview also gets
+     its title here; other pages bring their own. */}}
 {{define "project-header"}}
-<section class="page-hero">
+<section class="page-top">
   <div class="container">
-    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
-      <ol role="list">
-        <li><a href="/">{{.T.NavHome}}</a></li>
-        <li><a href="/tracker">{{.T.NavTracker}}</a></li>
-        <li><a href="/tracker/projects/{{.Project.ID}}">{{.Project.Name}}</a></li>
-      </ol>
-    </nav>
-    <div class="page-hero-row">
-      <div>
-        <h1 class="page-title">{{.Project.Name}}</h1>
-        <p class="page-lead">{{with .Project.Description}}{{.}}{{else}}{{$.T.Tracker.NoDescription}}{{end}}</p>
-      </div>
-      <span class="status-pill is-on"><span class="status-dot" aria-hidden="true"></span>{{.T.Tracker.YourRole}}: {{.T.Tracker.RoleName .RoleCode}}</span>
-    </div>
     <nav class="tabs" aria-label="{{.T.Tracker.TabsLabel}}">
       <ul role="list">
-        {{range .Tabs}}<li><a class="tab" href="{{.Href}}"{{if .IsActive}} aria-current="true"{{end}}>{{.Label}}</a></li>{{end}}
+        {{range .Tabs}}<li><a class="tab" href="{{.Href}}"{{if .IsActive}} aria-current="true"{{end}}>{{.Label}}{{if .Count}} <span class="side-count">{{.Count}}</span>{{end}}</a></li>{{end}}
       </ul>
     </nav>
+    {{if and (index .Tabs 0).IsActive (not .Crumbs)}}
+    <h1 class="page-title">{{.Project.Name}}</h1>
+    <p class="page-lead">{{with .Project.Description}}{{.}}{{else}}{{$.T.Tracker.NoDescription}}{{end}}</p>
+    {{else}}
+    <nav class="breadcrumb" aria-label="{{.T.BreadcrumbLabel}}">
+      <ol role="list">
+        <li><a href="/tracker/projects/{{.Project.ID}}">{{.Project.Name}}</a></li>
+        {{range .Crumbs}}<li>{{if .IsActive}}<span aria-current="page">{{.Label}}</span>{{else}}<a href="{{.Href}}">{{.Label}}</a>{{end}}</li>
+        {{end}}
+      </ol>
+    </nav>
+    {{end}}
+    {{if .Project.IsArchived}}
+    <p class="alert alert-warn" role="status">{{template "icon" "alert"}}<span>{{.T.Tracker.ArchivedProjectNote}}</span></p>
+    {{end}}
   </div>
 </section>
-{{if .Project.IsArchived}}
-<div class="container section-note">
-  <p class="alert alert-warn" role="status">{{template "icon" "alert"}}<span>{{.T.Tracker.ArchivedProjectNote}}</span></p>
-</div>
-{{end}}
 {{end}}
 
 {{/* Fields of the requirement create and edit forms. Needs .Form,
@@ -125,22 +124,21 @@
     <thead>
       <tr>
         <th scope="col">{{.T.Tracker.ColRun}}</th>
-        <th scope="col">{{.T.Tracker.ColTitle}}</th>
-        <th scope="col">{{.T.Tracker.ColStartedBy}}</th>
-        <th scope="col">{{.T.Tracker.ColStarted}}</th>
-        <th scope="col">{{.T.Tracker.ColResults}}</th>
         <th scope="col">{{.T.Tracker.ColStatus}}</th>
+        <th scope="col">{{.T.Tracker.ColResults}}</th>
+        <th scope="col">{{.T.Tracker.ColStarted}}</th>
       </tr>
     </thead>
     <tbody>
       {{range .Runs}}
       <tr>
-        <td class="code"><a href="/tracker/projects/{{$.Project.ID}}/runs/{{.ID}}">{{.Code}}</a></td>
-        <th scope="row">{{.TestCase.Title}}{{if .IsLatest}} <span class="tag">{{$.T.Tracker.LatestRun}}</span>{{end}}</th>
-        <td>{{or (index $.Names .StartedBy) .StartedBy}}</td>
-        <td><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .StartedAt}}</time></td>
-        <td class="run-counts">{{.Passed}} {{$.T.Tracker.PassedCount}} · {{.Failed}} {{$.T.Tracker.FailedCount}} · {{.NotRun}} {{$.T.Tracker.NotRunCount}}</td>
+        <th scope="row">
+          <a class="code" href="/tracker/projects/{{$.Project.ID}}/runs/{{.ID}}">{{.Code}}</a>{{if .IsLatest}} <span class="tag">{{$.T.Tracker.LatestRun}}</span>{{end}}
+          <span class="cell-note">{{.TestCase.Title}}</span>
+        </th>
         <td><span class="test-status test-{{.Status.Code}}">{{$.T.Tracker.TestStatusName .Status.Code}}</span></td>
+        <td class="run-counts">{{.Passed}} {{$.T.Tracker.PassedCount}}, {{.Failed}} {{$.T.Tracker.FailedCount}}, {{.NotRun}} {{$.T.Tracker.NotRunCount}}</td>
+        <td><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .StartedAt}}</time><span class="cell-note">{{or (index $.Names .StartedBy) .StartedBy}}</span></td>
       </tr>
       {{end}}
     </tbody>

@@ -230,6 +230,7 @@ func (h *Handler) renderTestCase(w http.ResponseWriter, r *http.Request, status 
 		})
 	}
 
+	view.Crumbs = itemCrumbs(projectPath(detail.ID)+"/tests", view.T.Tracker.TabTests, item.Code())
 	view.PageTitle = item.Code() + " " + item.Title + " — " + view.PageTitle
 	h.render(w, r, status, "tracker_testcase.html", trackerTestCaseView{
 		projectView:        view,

@@ -1,0 +1,36 @@
+{{/* Parts of a project summary, shared by the home page and the project
+     overview. Each takes a dict of .T and .Brief (see briefPart). */}}
+
+{{/* How the project stands: one sentence, a bar and the counts. */}}
+{{define "brief-status"}}
+<p class="headline headline-{{.Brief.StatusCode}}"><span class="dot dot-{{.Brief.StatusCode}}" aria-hidden="true"></span>{{.Brief.Headline}}</p>
+{{template "progress" .Brief.Bars}}
+{{if .Brief.Counts}}
+<p class="brief-counts">{{range $i, $c := .Brief.Counts}}{{if $i}}, {{end}}<a href="/tracker/projects/{{$.Brief.ID}}/requirements?status={{$c.Code}}">{{$c.Count}} {{$c.Label}}</a>{{end}}</p>
+{{end}}
+{{end}}
+
+{{/* A bar split by status. The counts beside it say the same in text. SVG
+     attributes carry the widths, so the strict CSP needs no inline style. */}}
+{{define "progress"}}
+<svg class="progress" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+  <rect class="progress-track" width="100" height="8"/>
+  {{range .}}<rect class="progress-{{.StatusCode}}" x="{{.X}}" width="{{.Width}}" height="8"/>{{end}}
+  {{range .}}{{if .X}}<line class="progress-gap" x1="{{.X}}" x2="{{.X}}" y1="0" y2="8"/>{{end}}{{end}}
+</svg>
+{{end}}
+
+{{/* Who works on the project, with their roles. */}}
+{{define "brief-people"}}
+<ul class="people" role="list">
+  {{range .Brief.Members}}
+  <li class="person">
+    <span class="initials initials-{{.RoleCode}}" aria-hidden="true">{{.Initials}}</span>
+    <span class="person-text">
+      <span class="person-name">{{.Name}}{{if .IsYou}} {{$.T.Dashboard.You}}{{end}}</span>
+      <span class="person-note">{{$.T.Tracker.RoleName .RoleCode}}</span>
+    </span>
+  </li>
+  {{end}}
+</ul>
+{{end}}

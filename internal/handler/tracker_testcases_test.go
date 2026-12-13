@@ -222,7 +222,7 @@ func TestHandler_TrackerChangeStep(t *testing.T) {
 				t.Fatalf("status = %d, want %d; body: %.300s", rec.Code, tt.wantStatus, rec.Body.String())
 			}
 			if tt.wantStatus == http.StatusUnprocessableEntity {
-				assertResponse(t, rec, tt.wantStatus, "", `id="step-2-action-error"`, `class="step-edit" open`)
+				assertResponse(t, rec, tt.wantStatus, "", `id="step-2-action-error"`, `<details name="step-actions" open>`)
 				return
 			}
 			if tt.wantOrder == nil {

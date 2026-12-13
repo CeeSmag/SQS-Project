@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/ceesmag/sqs-project/internal/i18n"
 )
@@ -188,6 +189,27 @@ func TestGet_BundlesAreComplete(t *testing.T) {
 				if trVal.Len() != enVal.Len() {
 					t.Errorf("%s length differs: tr=%d en=%d", field.Name, trVal.Len(), enVal.Len())
 				}
+			}
+		})
+	}
+}
+
+func TestBundle_Date(t *testing.T) {
+	t.Parallel()
+	day := time.Date(2026, time.August, 3, 9, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		lang i18n.Lang
+		want string
+	}{
+		{name: "turkish", lang: i18n.LangTR, want: "3 Ağustos 2026"},
+		{name: "english", lang: i18n.LangEN, want: "3 August 2026"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := i18n.Get(tt.lang).Date(day); got != tt.want {
+				t.Errorf("Date() = %q, want %q", got, tt.want)
 			}
 		})
 	}

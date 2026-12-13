@@ -1,9 +1,21 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
-  <div class="container layout-aside">
-    <div class="panel">
-      <h2 class="panel-title">{{.T.Tracker.TestsHeading}}</h2>
+<section class="page-body">
+  <div class="container">
+      <div class="actions page-head">
+        <h1 class="page-title page-head-text">{{.T.Tracker.TabTests}}</h1>
+        {{if .Can.EditTests}}
+        <details{{if or .WantsNew (.Form.Failed "testcase") (not (or .Items .Filter.IsFiltered))}} open{{end}}>
+          <summary class="btn btn-sm">{{template "icon" "plus"}}<span>{{.T.Tracker.NewTest}}</span></summary>
+        <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/tests">
+        {{template "testcase-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateTestButton}}</span></button>
+        </div>
+      </form>
+        </details>
+        {{end}}
+      </div>
       <form class="filter-bar" method="GET" action="/tracker/projects/{{.Project.ID}}/tests" role="search">
         <div class="field">
           <label for="filter-q">{{.T.Tracker.SearchLabel}}</label>
@@ -21,7 +33,7 @@
           <span>{{.T.Tracker.ShowArchived}}</span>
         </label>
         <div class="filter-actions">
-          <button class="btn btn-sm" type="submit">{{.T.Tracker.FilterButton}}</button>
+          <button class="btn btn-quiet btn-sm" type="submit">{{.T.Tracker.FilterButton}}</button>
           {{if .Filter.IsFiltered}}<a class="btn btn-quiet btn-sm" href="/tracker/projects/{{.Project.ID}}/tests">{{.T.Tracker.ClearFilter}}</a>{{end}}
         </div>
       </form>
@@ -47,7 +59,7 @@
                 {{if .IsArchived}}<span class="tag">{{$.T.Tracker.Archived}}</span>{{end}}
               </th>
               <td>{{range $i, $r := .Requirements}}{{if $i}}, {{end}}<a class="code" href="/tracker/projects/{{$.Project.ID}}/requirements/{{$r.ID}}">{{$r.Code}}</a>{{else}}—{{end}}</td>
-              <td>{{.StepCount}}</td>
+              <td data-label="{{$.T.Tracker.ColSteps}}">{{.StepCount}}</td>
               <td><span class="test-status test-{{.Status.Code}}">{{$.T.Tracker.TestStatusName .Status.Code}}</span></td>
             </tr>
             {{end}}
@@ -59,19 +71,6 @@
       {{else}}
       <p class="empty-note">{{.T.Tracker.NoTests}}</p>
       {{end}}
-    </div>
-
-    {{if .Can.EditTests}}
-    <aside class="panel panel-muted" aria-labelledby="new-test-title">
-      <h2 id="new-test-title" class="panel-title">{{.T.Tracker.NewTest}}</h2>
-      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/tests">
-        {{template "testcase-fields" .}}
-        <div class="form-actions">
-          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateTestButton}}</span></button>
-        </div>
-      </form>
-    </aside>
-    {{end}}
   </div>
 </section>
 {{end}}

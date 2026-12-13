@@ -1,9 +1,21 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
-  <div class="container layout-aside">
-    <div class="panel">
-      <h2 class="panel-title">{{.T.Tracker.SprintsHeading}}</h2>
+<section class="page-body">
+  <div class="container">
+      <div class="actions page-head">
+        <h1 class="page-title page-head-text">{{.T.Tracker.TabSprints}}</h1>
+        {{if .Can.ManageSprints}}
+        <details{{if or (.Form.Failed "sprint") (not .Sprints)}} open{{end}}>
+          <summary class="btn btn-sm">{{template "icon" "plus"}}<span>{{.T.Tracker.NewSprint}}</span></summary>
+        <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints">
+        {{template "sprint-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateSprintButton}}</span></button>
+        </div>
+      </form>
+        </details>
+        {{end}}
+      </div>
       {{if .Sprints}}
       <div class="table-wrap">
         <table class="data-table">
@@ -21,7 +33,7 @@
               <td class="code">{{.Code}}</td>
               <th scope="row"><a href="/tracker/projects/{{$.Project.ID}}/sprints/{{.ID}}">{{.Name}}</a></th>
               <td><span class="sprint-state sprint-{{.State.Code}}">{{$.T.Tracker.SprintStateName .State.Code}}</span></td>
-              <td>{{.RequirementCount}}</td>
+              <td data-label="{{$.T.Tracker.ColRequirements}}">{{.RequirementCount}}</td>
             </tr>
             {{end}}
           </tbody>
@@ -30,19 +42,6 @@
       {{else}}
       <p class="empty-note">{{.T.Tracker.NoSprints}}</p>
       {{end}}
-    </div>
-
-    {{if .Can.ManageSprints}}
-    <aside class="panel panel-muted" aria-labelledby="new-sprint-title">
-      <h2 id="new-sprint-title" class="panel-title">{{.T.Tracker.NewSprint}}</h2>
-      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/sprints">
-        {{template "sprint-fields" .}}
-        <div class="form-actions">
-          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateSprintButton}}</span></button>
-        </div>
-      </form>
-    </aside>
-    {{end}}
   </div>
 </section>
 {{end}}

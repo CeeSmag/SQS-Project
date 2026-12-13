@@ -1,22 +1,53 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
-  <div class="container layout-aside">
+<section class="page-body">
+  <div class="container layout-rail">
     <div class="stack">
-      <article class="panel">
-        <p class="eyebrow-code">
-          {{.Item.Code}} · <a href="/tracker/projects/{{.Project.ID}}/epics/{{.Item.Epic.ID}}">{{.Item.Epic.Code}} {{.Item.Epic.Title}}</a>
-        </p>
-        <h2 class="panel-title">{{.Item.Title}}</h2>
+      <article class="sheet">
+        <h1 class="item-title">{{.Item.Title}}</h1>
         <p class="badge-row">
+          <span class="code">{{.Item.Code}}</span>
           <span class="req-status req-{{.Item.Status.Code}}">{{.T.Tracker.StatusName .Item.Status.Code}}</span>
-          <span class="priority-badge priority-{{.Item.Priority.Code}}">{{.T.Tracker.PriorityName .Item.Priority.Code}}</span>
           {{if .Item.IsArchived}}<span class="tag">{{.T.Tracker.Archived}}</span>{{end}}
         </p>
-        {{with .Item.Description}}<p class="text-block">{{.}}</p>{{end}}
-        <h3 class="form-title">{{.T.Tracker.CriteriaLabel}}</h3>
+        {{$canTest := and .Can.EditTests (not .Item.IsArchived)}}
+        {{if or $canTest .Can.EditRequirements}}
+        <div class="actions">
+        {{if $canTest}}
+        <a class="btn btn-sm" href="/tracker/projects/{{.Project.ID}}/tests?new=1&amp;requirement={{.Item.ID}}">{{template "icon" "plus"}}<span>{{.T.Tracker.NewTest}}</span></a>
+        {{end}}
+        {{if .Can.EditRequirements}}{{if .Item.IsArchived}}
+        <form method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}/restore">
+          <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
+        </form>
+        {{else}}
+        <details name="item-actions"{{if .Form.Failed "requirement"}} open{{end}}>
+          <summary class="btn btn-quiet btn-sm">{{template "icon" "edit"}}<span>{{.T.Tracker.EditRequirement}}</span></summary>
+          <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}">
+            {{template "requirement-fields" .}}
+            <div class="form-actions">
+              <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+            </div>
+          </form>
+        </details>
+        <details name="item-actions">
+          <summary class="btn btn-quiet btn-sm">{{template "icon" "archive"}}<span>{{.T.Tracker.ArchiveButton}}</span></summary>
+          <form class="confirm" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}/archive">
+            <p>{{.T.Tracker.ArchiveItemHint}}</p>
+            <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ConfirmArchive}}</button>
+          </form>
+        </details>
+        {{end}}{{end}}
+        </div>
+        {{end}}
+
+        {{with .Item.Description}}
+        <h2 class="form-title">{{$.T.Tracker.DescriptionLabel}}</h2>
+        <p class="text-block">{{.}}</p>
+        {{end}}
+        <h2 class="form-title">{{.T.Tracker.CriteriaLabel}}</h2>
         {{with .Item.AcceptanceCriteria}}<p class="text-block">{{.}}</p>{{else}}<p class="empty-note">{{$.T.Tracker.NoCriteria}}</p>{{end}}
-        <h3 class="form-title">{{.T.Tracker.LinkedTestsHeading}}</h3>
+      <h2 class="form-title">{{.T.Tracker.LinkedTestsHeading}}</h2>
         {{if .Item.Tests}}
         <ul class="item-list" role="list">
           {{range .Item.Tests}}
@@ -31,50 +62,39 @@
         {{else}}
         <p class="empty-note">{{.T.Tracker.NoLinkedTests}}</p>
         {{end}}
-        {{if .Can.EditTests}}<p><a class="link-arrow" href="/tracker/projects/{{.Project.ID}}/tests?requirement={{.Item.ID}}">{{.T.Tracker.NewTest}} →</a></p>{{end}}
-        <h3 class="form-title">{{.T.Tracker.InSprintsHeading}}</h3>
-        {{if .Item.Sprints}}
-        <ul class="item-list" role="list">
-          {{range .Item.Sprints}}
-          <li>
-            <a class="code" href="/tracker/projects/{{$.Project.ID}}/sprints/{{.ID}}">{{.Code}}</a>
-            <span>{{.Name}}</span>
-            <span class="sprint-state sprint-{{.State.Code}}">{{$.T.Tracker.SprintStateName .State.Code}}</span>
-          </li>
-          {{end}}
-        </ul>
-        {{else}}
-        <p class="empty-note">{{.T.Tracker.NotInSprint}}</p>
-        {{end}}
-        <p class="meta-line">{{.T.Tracker.UpdatedLabel}} <time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .Item.UpdatedAt}}</time></p>
-      </article>
+        </article>
 
-      <section class="panel" aria-labelledby="history-title">
-        <h2 id="history-title" class="panel-title">{{.T.Tracker.HistoryHeading}}</h2>
+      <section class="sheet" aria-labelledby="history-title">
+        <h2 id="history-title" class="section-title">{{.T.Tracker.HistoryHeading}}</h2>
         {{if .Runs}}{{template "run-history" .}}{{else}}<p class="empty-note">{{.T.Tracker.NoHistory}}</p>{{end}}
       </section>
     </div>
 
-    {{if .Can.EditRequirements}}
-    <aside class="panel panel-muted">
-      {{if not .Item.IsArchived}}
-      <h2 class="panel-title">{{.T.Tracker.EditRequirement}}</h2>
-      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}">
-        {{template "requirement-fields" .}}
-        <div class="form-actions">
-          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.SaveButton}}</span></button>
+    <aside class="rail" aria-labelledby="details-title">
+      <h2 id="details-title" class="section-title">{{.T.Tracker.DetailsHeading}}</h2>
+      <dl class="facts">
+        <div>
+          <dt>{{.T.Tracker.PriorityLabel}}</dt>
+          <dd><span class="priority-badge priority-{{.Item.Priority.Code}}">{{.T.Tracker.PriorityName .Item.Priority.Code}}</span></dd>
         </div>
-      </form>
-      <form class="form-split" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}/archive">
-        <button class="btn btn-danger btn-sm" type="submit">{{.T.Tracker.ArchiveButton}}</button>
-      </form>
-      {{else}}
-      <form method="POST" action="/tracker/projects/{{.Project.ID}}/requirements/{{.Item.ID}}/restore">
-        <button class="btn btn-sm" type="submit">{{.T.Tracker.RestoreButton}}</button>
-      </form>
-      {{end}}
+        <div>
+          <dt>{{.T.Tracker.EpicLabel}}</dt>
+          <dd><a href="/tracker/projects/{{.Project.ID}}/epics/{{.Item.Epic.ID}}">{{.Item.Epic.Code}} {{.Item.Epic.Title}}</a></dd>
+        </div>
+        <div>
+          <dt>{{.T.Tracker.InSprintsHeading}}</dt>
+          {{range .Item.Sprints}}
+          <dd><a href="/tracker/projects/{{$.Project.ID}}/sprints/{{.ID}}">{{.Code}} {{.Name}}</a> <span class="sprint-state sprint-{{.State.Code}}">{{$.T.Tracker.SprintStateName .State.Code}}</span></dd>
+          {{else}}
+          <dd class="empty-note">{{.T.Tracker.NotInSprint}}</dd>
+          {{end}}
+        </div>
+        <div>
+          <dt>{{.T.Tracker.UpdatedLabel}}</dt>
+          <dd><time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .Item.UpdatedAt}}</time></dd>
+        </div>
+      </dl>
     </aside>
-    {{end}}
   </div>
 </section>
 {{end}}

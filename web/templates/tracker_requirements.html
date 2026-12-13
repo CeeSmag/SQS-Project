@@ -1,9 +1,25 @@
 {{define "content"}}
 {{template "project-header" .}}
-<section class="section section-tight">
-  <div class="container layout-aside">
-    <div class="panel">
-      <h2 class="panel-title">{{.T.Tracker.RequirementsHeading}}</h2>
+<section class="page-body">
+  <div class="container">
+      <div class="actions page-head">
+        <h1 class="page-title page-head-text">{{.T.Tracker.TabRequirements}}</h1>
+        {{if .Can.EditRequirements}}
+        <details{{if or .WantsNew (.Form.Failed "requirement") (not (or .Items .Filter.IsFiltered))}} open{{end}}>
+          <summary class="btn btn-sm">{{template "icon" "plus"}}<span>{{.T.Tracker.NewRequirement}}</span></summary>
+        {{if .EpicChoices}}
+        <form class="form-grid action-body" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements">
+        {{template "requirement-fields" .}}
+        <div class="form-actions">
+          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateRequirementButton}}</span></button>
+        </div>
+      </form>
+        {{else}}
+        <p class="empty-note action-body">{{.T.Tracker.NeedEpicFirst}}</p>
+        {{end}}
+        </details>
+        {{end}}
+      </div>
       <form class="filter-bar" method="GET" action="/tracker/projects/{{.Project.ID}}/requirements" role="search">
         <div class="field">
           <label for="filter-q">{{.T.Tracker.SearchLabel}}</label>
@@ -35,7 +51,7 @@
           <span>{{.T.Tracker.ShowArchived}}</span>
         </label>
         <div class="filter-actions">
-          <button class="btn btn-sm" type="submit">{{.T.Tracker.FilterButton}}</button>
+          <button class="btn btn-quiet btn-sm" type="submit">{{.T.Tracker.FilterButton}}</button>
           {{if .Filter.IsFiltered}}<a class="btn btn-quiet btn-sm" href="/tracker/projects/{{.Project.ID}}/requirements">{{.T.Tracker.ClearFilter}}</a>{{end}}
         </div>
       </form>
@@ -73,23 +89,6 @@
       {{else}}
       <p class="empty-note">{{.T.Tracker.NoRequirements}}</p>
       {{end}}
-    </div>
-
-    {{if .Can.EditRequirements}}
-    <aside class="panel panel-muted" aria-labelledby="new-requirement-title">
-      <h2 id="new-requirement-title" class="panel-title">{{.T.Tracker.NewRequirement}}</h2>
-      {{if .EpicChoices}}
-      <form class="form-grid" method="POST" action="/tracker/projects/{{.Project.ID}}/requirements">
-        {{template "requirement-fields" .}}
-        <div class="form-actions">
-          <button class="btn btn-sm" type="submit">{{template "icon" "check"}}<span>{{.T.Tracker.CreateRequirementButton}}</span></button>
-        </div>
-      </form>
-      {{else}}
-      <p class="empty-note">{{.T.Tracker.NeedEpicFirst}}</p>
-      {{end}}
-    </aside>
-    {{end}}
   </div>
 </section>
 {{end}}

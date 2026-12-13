@@ -224,3 +224,24 @@ func TestAssets_MenuBackdropKeepsPageVisible(t *testing.T) {
 		t.Errorf(".mobile-menu::backdrop must be transparent, got:%s", rule)
 	}
 }
+
+// TestAssets_PanelColumnsCanShrink guards a regression: a column sized by its
+// widest table slid under the side panel, which then covered the content.
+func TestAssets_PanelColumnsCanShrink(t *testing.T) {
+	t.Parallel()
+
+	css, err := fs.ReadFile(web.Assets, "static/css/main.css")
+	if err != nil {
+		t.Fatalf("reading main.css: %v", err)
+	}
+	for _, selector := range []string{".stack {", ".form-grid {"} {
+		_, rest, found := strings.Cut(string(css), "\n  "+selector)
+		if !found {
+			t.Fatalf("main.css has no %s rule", selector)
+		}
+		rule, _, _ := strings.Cut(rest, "}")
+		if !strings.Contains(rule, "grid-template-columns: minmax(0, 1fr);") {
+			t.Errorf("%s must let its column shrink, got:%s", selector, rule)
+		}
+	}
+}

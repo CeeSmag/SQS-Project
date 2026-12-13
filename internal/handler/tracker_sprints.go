@@ -161,6 +161,7 @@ func (h *Handler) renderSprint(w http.ResponseWriter, r *http.Request, status in
 	}
 	form.setDefault("sprint", map[string]string{"name": sprint.Name, "goal": sprint.Goal})
 
+	view.Crumbs = itemCrumbs(projectPath(detail.ID)+"/sprints", view.T.Tracker.TabSprints, sprint.Code())
 	view.PageTitle = sprint.Code() + " " + sprint.Name + " — " + view.PageTitle
 	h.render(w, r, status, "tracker_sprint.html", trackerSprintView{
 		projectView: view,

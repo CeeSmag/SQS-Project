@@ -180,6 +180,7 @@ func (h *Handler) renderEpic(w http.ResponseWriter, r *http.Request, status int,
 		return
 	}
 
+	view.Crumbs = itemCrumbs(projectPath(detail.ID)+"#epics", view.T.Tracker.EpicsHeading, epic.Code())
 	view.PageTitle = epic.Code() + " " + epic.Title + " — " + view.PageTitle
 	form.setDefault("epic", map[string]string{
 		"title":       epic.Title,
@@ -267,6 +268,7 @@ func (h *Handler) renderRequirement(w http.ResponseWriter, r *http.Request, stat
 		return
 	}
 
+	view.Crumbs = itemCrumbs(projectPath(detail.ID)+"/requirements", view.T.Tracker.TabRequirements, item.Code())
 	view.PageTitle = item.Code() + " " + item.Title + " — " + view.PageTitle
 	form.setDefault("requirement", map[string]string{
 		"epic":                strconv.FormatInt(item.EpicID, 10),

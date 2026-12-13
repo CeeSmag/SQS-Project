@@ -1,0 +1,11 @@
+{{define "content"}}
+<section class="section section-tight">
+  <div class="container container-narrow">
+    <div class="panel">
+      <h1 class="item-title">{{.T.Tracker.ErrorTitle}}</h1>
+      <p class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.Message}}</span></p>
+      <p><a class="btn btn-sm" href="{{.BackHref}}">{{template "icon" "back"}}<span>{{if eq .BackHref "/tracker"}}{{.T.Tracker.BackToProjects}}{{else}}{{.T.Tracker.BackToProject}}{{end}}</span></a></p>
+    </div>
+  </div>
+</section>
+{{end}}
