@@ -1,7 +1,7 @@
 package i18n
 
 // TrackerText holds the copy for the requirements, sprint and test tracker
-// pages. It is kept apart from Bundle's showcase fields so the tracker copy
+// pages. It is kept apart from Bundle's shared page text so the tracker copy
 // stays in one place.
 type TrackerText struct {
 	Title           string

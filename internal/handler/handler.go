@@ -1,5 +1,5 @@
-// Package handler implements HTTP page and health probe handlers for the
-// Faculty PCB Showcase web application.
+// Package handler implements the HTTP pages, form actions, JSON API and health
+// probes of CEE Tracker.
 package handler
 
 import (
