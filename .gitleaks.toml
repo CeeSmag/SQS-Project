@@ -1,0 +1,12 @@
+# Secret scan rules: the gitleaks defaults plus the token format of VibeHub,
+# which the defaults do not know.
+title = "CEE Tracker secret scan"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "vibehub-agent-token"
+description = "VibeHub agent access token"
+regex = '''vhaat_[A-Za-z0-9_-]{16,}'''
+keywords = ["vhaat_"]

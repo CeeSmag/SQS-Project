@@ -1,7 +1,7 @@
 BINARY := bin/server
 CMD    := ./cmd/server
 
-.PHONY: build run test race cover vet lint lint-fix fmt vuln clean
+.PHONY: build run test race cover vet lint lint-fix fmt vuln secrets clean
 
 build:
 	@mkdir -p bin
@@ -34,6 +34,10 @@ fmt:
 
 vuln:
 	govulncheck ./...
+
+# Same scan as .github/workflows/secrets.yml.
+secrets:
+	gitleaks git --redact --verbose --no-banner
 
 clean:
 	rm -rf bin coverage.out

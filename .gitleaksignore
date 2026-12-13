@@ -1,0 +1,4 @@
+# Findings that were checked and are not secrets. Both are the same made-up
+# test key, a counting sequence, in an old commit; later commits build it at run time.
+147473f8e663f47d2bd5abddd9007cb95bfac907:internal/server/server_test.go:generic-api-key:58
+147473f8e663f47d2bd5abddd9007cb95bfac907:internal/service/auth_test.go:generic-api-key:20
