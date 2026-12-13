@@ -9,7 +9,7 @@
 
 ## 1. Project Overview
 
-CEE Tracker is a tracker for requirements, sprints and tests, built in Go and packaged as a stateless container for **VibeHub**. Project managers, analysts and QA share one live picture of what is verified: a requirement's status comes from the results of the tests linked to it. The dashboard at `/` is the centre of the app; an AI assistant, a contact form and a system status page sit beside the tracker.
+CEE Tracker is a tracker for requirements, sprints and tests, built in Go and packaged as a stateless container for **VibeHub**. Project managers, analysts and QA share one live picture of what is verified: a requirement's status comes from the results of the tests linked to it. The home page at `/`, one brief per project, is the centre of the app; an AI assistant, a contact form and a system status page sit beside the tracker.
 
 ---
 
@@ -18,10 +18,10 @@ CEE Tracker is a tracker for requirements, sprints and tests, built in Go and pa
 | ID | Requirement | Acceptance Criteria |
 |---|---|---|
 | **UI-01** | **Bilingual Support (TR Default, EN Optional)** | Site renders in **Turkish (`tr`)** by default. Users can switch between `tr` and **English (`en`)** via a query parameter (`?lang=en` / `?lang=tr`) or cookie. Query parameter selection persists in a cookie for subsequent requests; invalid values fall back to `tr`. |
-| **UI-02** | **Neutral Palette, One Blue Accent** | Neutral grays with one blue accent (`#2563EB` light, `#3B74E8` dark). Green, amber and red mean verified, waiting and failed, and are used for nothing else. Colors are flat and opaque: no gradients, glows, soft shadows, blur, translucency, or `color-mix`. All text meets WCAG AA contrast (4.5:1). Every CSS color literal lives in the theme tokens (enforced by `web/embed_test.go`). |
-| **UI-03** | **App Shell With Sidebar** | Signed-in pages show a left sidebar: the CEE Tracker mark, Dashboard and Projects, "Your projects" (up to 8 active projects and a link to all), then AI assistant, Contact and System status, and the user's initials, name and a sign-out button. A top bar holds the language and theme switches. Sign-in and sign-up pages show no sidebar. |
+| **UI-02** | **Neutral Palette, One Blue Accent** | Neutral grays with one blue accent (`#2563EB` light, `#336BE0` dark). Green, gray and red mean verified, waiting and failed; amber marks a warning or a missing configuration. Blue, violet and teal tints on the initials mark the three project roles, always beside the role's name. Colors are flat and opaque: no gradients, glows, soft shadows, blur, translucency, or `color-mix`. All text meets WCAG AA contrast (4.5:1). Every CSS color literal lives in the theme tokens (enforced by `web/embed_test.go`). |
+| **UI-03** | **App Shell With Sidebar** | Signed-in pages show a left sidebar: the CEE Tracker mark, Home, "Your projects" (up to 8 active projects and a link to all), then AI assistant, Contact and System status, the language and theme switches, and the user's initials, name and a sign-out button. The open project lists its pages under its name (Overview, Requirements, Test cases, Sprints, Board, Members with the number of people, and Settings for the manager), and the user's role in it appears under their name. Sign-in and sign-up pages show no sidebar. |
 | **UI-04** | **CEE Tracker Mark** | The only logo is the original CEE Tracker mark (`favicon.svg`, a blue tile with a check mark), used as favicon, in the sidebar and in the top bar. No university name, emblem or disclaimer appears anywhere (enforced by `TestAssets_NoUniversityBranding` and the dashboard test). |
-| **UI-05** | **Dashboard** | `/` shows, across the user's active projects: totals of verified, failed and waiting requirements and the test runs of the last 7 days; each active sprint with a three-colour progress bar and a link to its board; "Needs attention" (failed requirements with the run and the first failed step); recent test runs; and a card per project. A user with no projects sees "Create your first project". |
+| **UI-05** | **Home Page: One Brief per Project** | `/` shows every active project of the user as a brief that answers three questions: **what it is** (name, description), **how it stands** (a sentence such as "Needs work: 1 requirement failed", a three-colour bar, the counts in words, the running sprint with a link to its board) and **who works on it** (number of members, each with their role), plus **what to do next**: up to 3 steps, each a failed requirement with its failing step, a requirement without a test case, a test that never ran, or a run left unfinished. Projects with a failure come first. A user with no projects sees "Create your first project". The project overview shows the same brief with up to 6 steps and the epics. |
 | **UI-06** | **Sign-in Intro** | The sign-in and sign-up pages put the form beside a short CEE Tracker intro with three points: requirements, tests and sprints; status from test results; the live board and roles. |
 | **UI-07** | **Progress Bars Without Inline Styles** | Sprint progress bars are SVGs whose segment widths are attributes, so the strict CSP (`style-src 'self'`) needs no exception. |
 | **UI-08** | **Self-Hosted Fonts & Zero CDNs** | Self-host **Red Hat Display** and **Red Hat Text** font files from local static assets via `@font-face`. External CDNs are strictly forbidden across all HTML, CSS, and JS assets. |
@@ -29,6 +29,8 @@ CEE Tracker is a tracker for requirements, sprints and tests, built in Go and pa
 | **UI-10** | **Responsive Navigation & Theming** | At `<= 880px` the sidebar folds into a menu button that opens the same links in a native `popover`, without JavaScript. Surfaces follow `prefers-color-scheme` (light/dark). A sun/moon switch beside the language switch lets visitors force light or dark via `?theme=light` / `?theme=dark`; the choice persists in a `theme` cookie, invalid values are ignored, and with no stored choice the OS preference applies. The switch works without JavaScript and the server renders `data-theme`, so there is no flash of the wrong theme. Transitions are disabled under `prefers-reduced-motion: reduce`. |
 | **UI-11** | **Localized Copy Only** | All visible labels (including ARIA labels and button states) come from the `i18n` bundle; templates and JavaScript contain no hard-coded Turkish or English copy. Both bundles must be complete and the same shape (enforced by `TestGet_BundlesAreComplete`). |
 | **UI-12** | **Cache-Safe Assets** | CSS, JS, and images are referenced with a content-hash query (`?v=<hash>`) so cached copies are replaced on every deploy that changes them. |
+| **UI-13** | **Members Page** | `/tracker/projects/{project}/members` is open to every member. It groups people by role, says in one sentence what each role may do, and shows a role nobody has yet. The manager adds people, changes roles and removes them there; the last manager cannot be changed or removed, and the page says why. |
+| **UI-14** | **Feedback and Confirmations** | Every successful change is confirmed by a one-time message on the next page. Removing or archiving asks first, in place. A rejected form reopens with the typed text and the focus on the faulty field. Leaving a page with unsaved text asks first (JavaScript only). Error pages say what happened and link back. |
 
 ---
 
@@ -114,8 +116,8 @@ The CENG413 term project (`TermProject.pdf`) is a tracker for requirements, spri
 ### 3.4 App routes around the tracker (`SH-01` … `SH-06`)
 The site shell around the tracker, from `sample-prompt.md`.
 
-#### `SH-01` — Dashboard (`GET /`)
-- Signed in: renders the dashboard (UI-05) from `tracker.Service.Dashboard`. Signed out: browsers are redirected to `/login?next=/`; other clients get `401`. Any other unmatched path answers `404`. After sign-up and by default after sign-in, users land here.
+#### `SH-01` — Home (`GET /`)
+- Signed in: renders the home page (UI-05) from `tracker.Service.Dashboard`. Signed out: browsers are redirected to `/login?next=/`; other clients get `401`. Any other unmatched path answers `404`. After sign-up and by default after sign-in, users land here.
 
 #### `SH-02` — AI Chat (`GET /chat`, `POST /chat`)
 - Integrates with the VibeHub AI gateway when `VK_LLM_BASE_URL` / `VK_LLM_API_KEY` are injected. The request goes to `<base>/v1/chat/completions`, and the model MUST come from `VK_AVAILABLE_LLM_MODELS` when that list is set (`LLM_MODEL` is honoured only if allowed).
@@ -192,6 +194,7 @@ The university's VibeHub setup has no SSO provider, so the app has its own accou
   5. Run as the dedicated non-root `nonroot` user and group (`USER 65532:65532`), never UID or GID `0`
   6. Declare `EXPOSE 8080`
   7. Define `HEALTHCHECK` probing `/healthz`
+- **Resource Limits:** The VibeHub service MUST run with CPU and memory limits. They are set on the platform; the current values are in [docs/architecture.md](./docs/architecture.md#stateless-container-design).
 
 ---
 
@@ -203,4 +206,4 @@ Before any commit, push, build, or deploy:
 3. Ask the user for explicit approval before every commit, push, build, or deploy.
 4. Trigger VibeHub builds via VibeHub MCP tools, poll until `data.phase` is terminal, inspect build logs for all `FINDING` lines, resolve any findings, and deploy only after user approval.
 5. Never print tokens or the contents of `.local.env`.
-6. GitHub Actions (`.github/workflows/ci.yml`, `codeql.yml`) MUST stay green on `main`: race-enabled shuffled tests on Go `1.26` and stable, golangci-lint, govulncheck, PostgreSQL integration tests, a Docker build with `/healthz` and `/readyz` probes, and CodeQL. Actions are pinned by commit SHA with read-only default permissions.
+6. GitHub Actions (`.github/workflows/ci.yml`, `codeql.yml`, `secrets.yml`) MUST stay green on `main`: race-enabled shuffled tests on Go `1.26` and stable, golangci-lint, govulncheck, PostgreSQL integration tests, a Docker build with `/healthz` and `/readyz` probes, CodeQL, and a gitleaks secret scan of every commit in the history. Actions are pinned by commit SHA with read-only default permissions.

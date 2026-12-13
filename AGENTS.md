@@ -149,7 +149,7 @@ Dockerfile            # Multi-stage golang:1.26-alpine -> alpine:3.21, USER 6553
 ### 5.2 Mandatory Test Coverage for This Project
 - `/healthz` and `/readyz` return `200` in every sign-in mode (`AUTH_MODE` = `password`, `sso` or `off`), without a session.
 - Language switching: defaults to `tr`, switches via `?lang=en`, persists via cookie, falls back to `tr` on invalid input.
-- Dashboard (`/`): renders requirement totals, active sprints with progress bars, failed requirements with the failing step, recent test runs and project cards for the signed-in user only; a user with no projects is invited to create one; signed-out browsers go to `/login`. No page or embedded asset carries university branding (the product is CEE Tracker).
+- Dashboard (`/`): renders one brief per active project of the signed-in user only: name and description, status sentence with a progress bar, members with their roles, the running sprint and the next steps (failed requirements with the failing step first); a user with no projects is invited to create one; signed-out browsers go to `/login`. No page or embedded asset carries university branding (the product is CEE Tracker).
 - Zero-CDN invariant: rendered HTML and static CSS contain zero external CDN URLs.
 - `/chat`: renders `"AI not configured"` without crashing when `VK_LLM_*` is unset; succeeds and handles upstream errors cleanly against an `httptest.Server` when configured.
 - `/mail`: renders disabled state when `VK_MAIL_*` or `CONTACT_EMAIL` is unset; validates inputs and invokes a fake `MailSender` when configured; the mail gateway client is tested against an `httptest.Server`.

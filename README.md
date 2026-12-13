@@ -1,10 +1,10 @@
 # CEE Tracker
 
-[![CI](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml) [![CodeQL](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml)
+[![CI](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/ci.yml) [![Secret scan](https://github.com/CeeSmag/SQS-Project/actions/workflows/secrets.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/secrets.yml) [![CodeQL](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/CeeSmag/SQS-Project/actions/workflows/codeql.yml)
 
 CENG413 Software Quality term project.
 
-CEE Tracker is a requirements, sprint and test tracker: a requirement's status comes from the results of the tests linked to it, and a dashboard shows where every project stands. It is built with the Go `1.26` standard library plus [`pgx`](https://github.com/jackc/pgx) for PostgreSQL, for stateless deployment on **VibeHub**, and also has an AI assistant, a contact form and a system status page.
+CEE Tracker is a requirements, sprint and test tracker: a requirement's status comes from the results of the tests linked to it, and the home page shows where every project stands, who works on it and what to do next. It is built with the Go `1.26` standard library plus [`pgx`](https://github.com/jackc/pgx) for PostgreSQL, for stateless deployment on **VibeHub**, and also has an AI assistant, a contact form and a system status page.
 
 ## Getting Started
 
@@ -66,7 +66,7 @@ go run ./cmd/server
 Open in a browser:
 
 - Sign up: <http://localhost:8080/signup> (without `DATABASE_URL` accounts and data live in memory and are lost on restart)
-- Dashboard: <http://localhost:8080/> (English: <http://localhost:8080/?lang=en>)
+- Home: <http://localhost:8080/> (English: <http://localhost:8080/?lang=en>)
 - Projects: <http://localhost:8080/tracker>
 - AI assistant: <http://localhost:8080/chat>
 - Contact: <http://localhost:8080/mail>
@@ -97,15 +97,15 @@ Use the sun/moon switch next to `TR | EN` to test both themes (or open <http://l
 
 The tracker covers the brief's 24 required features (`FR-01` … `FR-24` in [REQUIREMENTS.md](./REQUIREMENTS.md#31-tracker-required-features-fr-01--fr-24)) plus roles and permissions. You are the project manager of every project you create, so one account can walk the whole demo:
 
-1. Open <http://localhost:8080/signup> and create an account. The dashboard that opens invites you to create your first project.
+1. Open <http://localhost:8080/signup> and create an account. The home page that opens invites you to create your first project.
 2. On the project page, add an epic (`EP-01`).
 3. Open **Requirements** and write a requirement under `EP-01` with acceptance criteria (`REQ-01`).
 4. Open **Test cases**, write a test case linked to `REQ-01` (`TC-01`), and add two steps.
 5. Open **Sprints**, create a sprint (`SP-01`), add `REQ-01`, and start the sprint.
 6. Open **Board** in a second window: `REQ-01` waits for tests.
-7. On `TC-01`, start a run, mark step 1 passed and step 2 failed. Within 5 seconds `REQ-01` moves to **Failed** on the board, and the dashboard lists it under **Needs attention** with the failed step; mark step 2 passed and it moves to **Verified**.
+7. On `TC-01`, start a run, mark step 1 passed and step 2 failed. Within 5 seconds `REQ-01` moves to **Failed** on the board, and the home page lists it under **What to do next** with the failed step; mark step 2 passed and it moves to **Verified**.
 
-To try the roles, create a second account in a private window; the project manager adds it by email as analyst or QA on the project page. Analysts write requirements; QA write and run tests; QA cannot archive a requirement (`403` on the page and on `DELETE /api/v1/projects/{project}/requirements/{requirement}`).
+To try the roles, create a second account in a private window; the project manager adds it by email as analyst or QA on the **Members** page. Analysts write requirements; QA write and run tests; QA cannot archive a requirement (`403` on the page and on `DELETE /api/v1/projects/{project}/requirements/{requirement}`).
 
 On VibeHub, add a PostgreSQL component and link it to the service: VibeHub injects `DATABASE_URL`, and the app applies its migrations at startup. Without it the tracker runs on the in-memory store and loses its data on every restart.
 
@@ -135,6 +135,7 @@ GitHub Actions runs on every push to `main` and every pull request:
 | Workflow | Checks |
 | --- | --- |
 | [`ci.yml`](./.github/workflows/ci.yml) | `go mod verify`, tidy and `gofmt` checks, `go vet`, `go test -race -shuffle=on` on Go `1.26` and latest stable (coverage in the job summary), golangci-lint `v2.15.0`, govulncheck, PostgreSQL store integration tests against a `postgres:16-alpine` service, and a Docker build whose container must answer `/healthz` and `/readyz` as a non-root user |
+| [`secrets.yml`](./.github/workflows/secrets.yml) | [gitleaks](https://github.com/gitleaks/gitleaks) over the whole commit history, on every push to any branch; run it locally with `make secrets` |
 | [`codeql.yml`](./.github/workflows/codeql.yml) | CodeQL `security-extended` for Go and for the workflows themselves, also weekly; results under **Security → Code scanning** |
 
 [`dependabot.yml`](./.github/dependabot.yml) opens weekly update PRs for Go modules, the pinned actions, and the Docker base images. Actions are pinned by commit SHA. Dependabot skips minor and major bumps of `golang` and `alpine` images, because the `1.26` and `3.21` lines are pinned on purpose.
@@ -177,6 +178,7 @@ The course allows AI assistants under four rules: explain every line, keep this 
 | 2026-12-09 | Claude Code | Built-in sign-in: accounts, password hashing, database sessions, sign-in and sign-up pages | We asked VibeHub for SSO; the university has no SSO provider, so we chose the app's own accounts, open sign-up, standard-library PBKDF2 instead of a new dependency, and sessions in the database instead of a signing secret | A startup test allowed 2 s, but the new password hash at startup took longer under `-race` on GitHub runners. Caught by CI; the limit is now 15 s (`89ba994`). |
 | 2026-12-12 | Claude Code | Demo rehearsal on the live site, and a fix for the JSON API's sign-in | We ran the brief's demo end to end and asked for a regression test that fails on the old code | When adding built-in sign-in, the AI missed one call site: the JSON API still read only the SSO sign-in, so with accounts it acted as the old local user. The live board stopped updating (404), and a signed-in account could reach the local user's projects through the API. Found in the rehearsal, not by the tests. |
 | 2026-12-12 | Claude Code | Redesign as CEE Tracker: dashboard at `/`, sidebar layout, sign-in intro, university branding removed | We decided the tracker should be the centre of the app, chose the name, the sidebar and the neutral + blue style from a preview, and kept the AI assistant, contact form and system status | New sidebar icons were added to the wrong branch of the icon template and rendered as empty circles; the tests passed because they do not look at icons. Caught in the screenshot review. |
+| 2026-12-13 | Claude Code | Home page and project pages rebuilt around project briefs, Members and Settings pages, messages and confirmations, gitleaks secret scan in CI | We found the old dashboard chaotic and could not tell who worked on a project, so we compared three new designs and chose the one with a brief per project | The new dark blue for buttons left white text at 4.3:1 contrast, below the 4.5:1 rule. Caught by a contrast check over all colour pairs. |
 
 ## Documentation
 
