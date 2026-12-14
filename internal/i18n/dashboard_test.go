@@ -51,6 +51,29 @@ func TestDashboardText_Headline(t *testing.T) {
 	}
 }
 
+func TestDashboardText_MoreSteps(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name string
+		lang i18n.Lang
+		n    int
+		want string
+	}{
+		{name: "one in english", lang: i18n.LangEN, n: 1, want: "1 more requirement"},
+		{name: "several in english", lang: i18n.LangEN, n: 2, want: "2 more requirements"},
+		{name: "one in turkish", lang: i18n.LangTR, n: 1, want: "1 gereksinim daha"},
+		{name: "several in turkish", lang: i18n.LangTR, n: 2, want: "2 gereksinim daha"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := i18n.Get(tt.lang).Dashboard.MoreSteps(tt.n); got != tt.want {
+				t.Errorf("MoreSteps(%d) = %q, want %q", tt.n, got, tt.want)
+			}
+		})
+	}
+}
+
 // TestNextStepTexts makes sure every kind of next step is worded in both
 // languages.
 func TestNextStepTexts(t *testing.T) {

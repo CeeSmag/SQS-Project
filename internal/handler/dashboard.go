@@ -166,7 +166,7 @@ func newBriefView(t i18n.Bundle, actor tracker.Actor, brief tracker.ProjectBrief
 		view.Steps = append(view.Steps, nextStep(t.Dashboard, can, brief.ID, step))
 	}
 	if hidden := len(brief.NextSteps) - len(view.Steps); hidden > 0 {
-		view.StepsHidden = fmt.Sprintf(t.Dashboard.NextMore, hidden)
+		view.StepsHidden = t.Dashboard.MoreSteps(hidden)
 	}
 	return view
 }

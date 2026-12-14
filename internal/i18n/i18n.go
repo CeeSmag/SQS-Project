@@ -169,6 +169,12 @@ func (b Bundle) Date(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), b.MonthNames[t.Month()-1], t.Year())
 }
 
+// DateTime writes a day as Date does, followed by the time, for example
+// "13 December 2026, 15:04".
+func (b Bundle) DateTime(t time.Time) string {
+	return b.Date(t) + ", " + t.Format("15:04")
+}
+
 // Get returns the translation bundle for the requested language, defaulting to
 // Turkish when lang is LangUnknown.
 func Get(lang Lang) Bundle {

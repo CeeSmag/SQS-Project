@@ -29,7 +29,6 @@ import (
 const (
 	maxFormBodyBytes = 64 << 10 // 64 KiB cap for chat and contact form submissions
 
-	displayTimeLayout = "2006-01-02 15:04"
 	displayDateLayout = "2006-01-02"
 )
 
@@ -452,9 +451,9 @@ func assetVersion(assets fs.FS) (string, error) {
 // would show times three hours behind Istanbul.
 func displayFuncs(loc *time.Location) template.FuncMap {
 	return template.FuncMap{
-		"localTime": func(t time.Time) string { return t.In(loc).Format(displayTimeLayout) },
 		"localDate": func(t time.Time) string { return t.In(loc).Format(displayDateLayout) },
 		"longDate":  func(b i18n.Bundle, t time.Time) string { return b.Date(t.In(loc)) },
+		"longTime":  func(b i18n.Bundle, t time.Time) string { return b.DateTime(t.In(loc)) },
 		"briefPart": newBriefPart,
 	}
 }

@@ -91,7 +91,7 @@
         </div>
         <div>
           <dt>{{.T.Tracker.UpdatedLabel}}</dt>
-          <dd><time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .Item.UpdatedAt}}</time></dd>
+          <dd><time datetime="{{.Item.UpdatedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{longTime $.T .Item.UpdatedAt}}</time></dd>
         </div>
       </dl>
     </aside>

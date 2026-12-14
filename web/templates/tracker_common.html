@@ -138,7 +138,7 @@
         </th>
         <td><span class="test-status test-{{.Status.Code}}">{{$.T.Tracker.TestStatusName .Status.Code}}</span></td>
         <td class="run-counts">{{.Passed}} {{$.T.Tracker.PassedCount}}, {{.Failed}} {{$.T.Tracker.FailedCount}}, {{.NotRun}} {{$.T.Tracker.NotRunCount}}</td>
-        <td><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .StartedAt}}</time><span class="cell-note">{{or (index $.Names .StartedBy) .StartedBy}}</span></td>
+        <td><time datetime="{{.StartedAt.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{longTime $.T .StartedAt}}</time><span class="cell-note">{{or (index $.Names .StartedBy) .StartedBy}}</span></td>
       </tr>
       {{end}}
     </tbody>

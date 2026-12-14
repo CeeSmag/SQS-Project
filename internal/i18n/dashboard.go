@@ -50,9 +50,12 @@ type DashboardText struct {
 	NextHeading string
 	NextNotes   map[string]string
 	NextActions map[string]string
-	NextMore    string
-	NextDone    string
-	NextEmpty   string
+	// NextMoreOne and NextMoreMany count the steps left out of a short list;
+	// the second takes their number.
+	NextMoreOne  string
+	NextMoreMany string
+	NextDone     string
+	NextEmpty    string
 
 	IntroTitle  string
 	IntroPoints []IntroPoint
@@ -103,6 +106,15 @@ func (t DashboardText) Members(n int) string {
 		return t.MemberOne
 	}
 	return fmt.Sprintf(t.MemberMany, n)
+}
+
+// MoreSteps says how many requirements a shortened list of next steps leaves
+// out.
+func (t DashboardText) MoreSteps(n int) string {
+	if n == 1 {
+		return t.NextMoreOne
+	}
+	return fmt.Sprintf(t.NextMoreMany, n)
 }
 
 func turkishDashboard() DashboardText {
@@ -159,9 +171,10 @@ func turkishDashboard() DashboardText {
 			"run_test":   "Testi aç",
 			"finish_run": "Devam et",
 		},
-		NextMore:  "%d gereksinim daha",
-		NextDone:  "Yapılacak bir şey kalmadı; tüm gereksinimler doğrulandı.",
-		NextEmpty: "Bir epic oluşturup ilk gereksinimi ekleyin.",
+		NextMoreOne:  "1 gereksinim daha",
+		NextMoreMany: "%d gereksinim daha",
+		NextDone:     "Yapılacak bir şey kalmadı; tüm gereksinimler doğrulandı.",
+		NextEmpty:    "Bir epic oluşturup ilk gereksinimi ekleyin.",
 
 		IntroTitle: "Gereksinimden kanıta",
 		IntroPoints: []IntroPoint{
@@ -226,9 +239,10 @@ func englishDashboard() DashboardText {
 			"run_test":   "Open the test",
 			"finish_run": "Continue",
 		},
-		NextMore:  "%d more requirements",
-		NextDone:  "Nothing left to do; every requirement is verified.",
-		NextEmpty: "Create an epic and add the first requirement.",
+		NextMoreOne:  "1 more requirement",
+		NextMoreMany: "%d more requirements",
+		NextDone:     "Nothing left to do; every requirement is verified.",
+		NextEmpty:    "Create an epic and add the first requirement.",
 
 		IntroTitle: "From requirement to proof",
 		IntroPoints: []IntroPoint{

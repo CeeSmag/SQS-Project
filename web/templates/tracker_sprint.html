@@ -7,8 +7,8 @@
         <p class="badge-row">
           <span class="code">{{.Sprint.Code}}</span>
           <span class="sprint-state sprint-{{.Sprint.State.Code}}">{{.T.Tracker.SprintStateName .Sprint.State.Code}}</span>
-          {{with .Sprint.StartedAt}}<span class="meta-line">{{$.T.Tracker.StartedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .}}</time></span>{{end}}
-          {{with .Sprint.ClosedAt}}<span class="meta-line">{{$.T.Tracker.ClosedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{localTime .}}</time></span>{{end}}
+          {{with .Sprint.StartedAt}}<span class="meta-line">{{$.T.Tracker.StartedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{longTime $.T .}}</time></span>{{end}}
+          {{with .Sprint.ClosedAt}}<span class="meta-line">{{$.T.Tracker.ClosedLabel}} <time datetime="{{.UTC.Format "2006-01-02T15:04:05Z07:00"}}">{{longTime $.T .}}</time></span>{{end}}
         </p>
         {{with .Form.Error "state" "state"}}<p class="alert alert-err" role="alert">{{template "icon" "alert"}}<span>{{.}}</span></p>{{end}}
         {{$isPlanned := eq .Sprint.State.Code "planned"}}

@@ -214,3 +214,24 @@ func TestBundle_Date(t *testing.T) {
 		})
 	}
 }
+
+func TestBundle_DateTime(t *testing.T) {
+	t.Parallel()
+	morning := time.Date(2026, time.August, 3, 9, 5, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		lang i18n.Lang
+		want string
+	}{
+		{name: "turkish", lang: i18n.LangTR, want: "3 Ağustos 2026, 09:05"},
+		{name: "english", lang: i18n.LangEN, want: "3 August 2026, 09:05"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := i18n.Get(tt.lang).DateTime(morning); got != tt.want {
+				t.Errorf("DateTime() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

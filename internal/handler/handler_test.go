@@ -148,11 +148,11 @@ func TestNew_location(t *testing.T) {
 	project := env.seedProject()
 	_, signIn := env.seedRequirements(project.ID)
 
-	const layout = "2006-01-02 15:04"
+	text := i18n.Get(i18n.LangTR)
 	rec := env.get(userPM, fmt.Sprintf("/tracker/projects/%d/requirements/%d", project.ID, signIn.ID))
 	assertResponse(t, rec, http.StatusOK, "",
-		`datetime="`+signIn.UpdatedAt.UTC().Format(time.RFC3339)+`">`+signIn.UpdatedAt.In(istanbul).Format(layout)+"</time>")
-	if utc := ">" + signIn.UpdatedAt.UTC().Format(layout) + "<"; strings.Contains(rec.Body.String(), utc) {
+		`datetime="`+signIn.UpdatedAt.UTC().Format(time.RFC3339)+`">`+text.DateTime(signIn.UpdatedAt.In(istanbul))+"</time>")
+	if utc := ">" + text.DateTime(signIn.UpdatedAt.UTC()) + "<"; strings.Contains(rec.Body.String(), utc) {
 		t.Errorf("body shows the UTC time %q", utc)
 	}
 }
