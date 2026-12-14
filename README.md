@@ -182,6 +182,7 @@ The course allows AI assistants under four rules: explain every line, keep this 
 
 ## Documentation
 
+- [docs/CEE-Tracker-Presentation.pptx](./docs/CEE-Tracker-Presentation.pptx) — Project presentation, 8 slides
 - [WEB-TOUR.md](./WEB-TOUR.md) — Screenshot tour of every page
 - [REQUIREMENTS.md](./REQUIREMENTS.md) — Tracker features `FR-01` … `FR-24`, app routes `SH-nn`, UI, security, and platform requirements
 - [AGENTS.md](./AGENTS.md) — Go coding standards and AI engineering rules
