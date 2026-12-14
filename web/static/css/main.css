@@ -1207,6 +1207,14 @@
     }
   }
 
+  /* A run table needs the width, so on those pages the rail moves below the
+     content earlier. */
+  @media (max-width: 1270px) {
+    .layout-rail:has(.data-table) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   @media (max-width: 960px) {
     .layout-rail {
       grid-template-columns: minmax(0, 1fr);
@@ -2161,6 +2169,10 @@
     font-weight: 600;
   }
 
+  .data-table time {
+    white-space: nowrap;
+  }
+
   .data-table .num {
     text-align: end;
     font-variant-numeric: tabular-nums;
@@ -2829,6 +2841,12 @@
   .run-counts {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+
+  @media (max-width: 960px) {
+    .data-table .run-counts {
+      white-space: normal;
+    }
   }
 
   .board-head {
